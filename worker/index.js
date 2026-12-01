@@ -1,3 +1,4 @@
+import { galleryRoutes, ownerGallery, saveGalleryItem } from './gallery.js';
 import { html, client, customerReviewContent } from './ui.js';
 import { icons } from './icons.js';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -7,11 +8,12 @@ const hash=async t=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-25
 const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#e85231"/><path d="M114 272h78l36-89 57 155 40-100h73" fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 export default {async fetch(req,env){try{
  const u=new URL(req.url),p=u.pathname;
+ const galleryResponse=await galleryRoutes(req,env);if(galleryResponse)return galleryResponse;
  if(p==='/app.js')return new Response('const customerReviewContent = '+customerReviewContent.toString()+';\n'+client,{headers:{'Content-Type':'text/javascript'}});
  if(/^\/icon-(192|512)\.png$/.test(p))return new Response(Uint8Array.from(atob(icons[p.match(/(192|512)/)[1]]),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/png','Cache-Control':'public, max-age=86400'}});
  if(p==='/icon.svg')return new Response(svg,{headers:{'Content-Type':'image/svg+xml'}});
  if(p==='/manifest.webmanifest')return json({name:'Proovpulse — Your work speaks.',short_name:'Proovpulse',start_url:'/',display:'standalone',background_color:'#f5f7f4',theme_color:'#e85231',icons:[{src:'/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},{src:'/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]});
- if(p==='/sw.js')return new Response(`const C='proovpulse-v3';self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js','/icon.svg'])))});self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin||new URL(e.request.url).pathname.startsWith('/api/'))return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||caches.match('/'))))});`,{headers:{'Content-Type':'text/javascript','Cache-Control':'no-cache'}});
+ if(p==='/sw.js')return new Response(`const C='proovpulse-v4';self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js','/icon.svg'])))});self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin||new URL(e.request.url).pathname.startsWith('/api/'))return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||caches.match('/'))))});`,{headers:{'Content-Type':'text/javascript','Cache-Control':'no-cache'}});
  if(p.startsWith('/api/')){
   if(!env.BUCKET)return json({error:'Cloud storage is not configured.'},503);
   if(req.method!=='GET'&&req.headers.get('Origin')!==u.origin)return json({error:'Invalid request origin'},403);
@@ -28,20 +30,25 @@ export default {async fetch(req,env){try{
   const token=(req.headers.get('Authorization')||'').replace('Bearer ','');if(!/^[a-f0-9]{64}$/.test(token))return json({error:'Workspace key required'},401);const workspace=await hash(token);
   if(p==='/api/workspace'&&req.method==='GET'){
    const profile=await read(env.BUCKET,'profiles/'+workspace);
+   const gallery=await read(env.BUCKET,'gallery-config/'+workspace);
    const all=async prefix=>{let objs=[],cursor;do{const list=await env.BUCKET.list({prefix,cursor});objs.push(...list.objects);cursor=list.truncated?list.cursor:undefined;}while(cursor);return objs};
    const [items,feedback,events]=await Promise.all([all('cards/'+workspace+'/'),all('feedback/'+workspace+'/'),all('events/'+workspace+'/')]);
    const cards=(await Promise.all(items.map(i=>read(env.BUCKET,i.key)))).filter(Boolean).sort((a,b)=>b.date.localeCompare(a.date));
    for(const c of cards){c.views=events.filter(e=>e.key.includes('/'+c.id+'/view/')).length;c.clicks=events.filter(e=>e.key.includes('/'+c.id+'/click/')).length;}
-   return json({profile,cards,feedback:(await Promise.all(feedback.map(i=>read(env.BUCKET,i.key)))).filter(Boolean).sort((a,b)=>b.date.localeCompare(a.date))});
+   return json({profile,gallery,cards,feedback:(await Promise.all(feedback.map(i=>read(env.BUCKET,i.key)))).filter(Boolean).sort((a,b)=>b.date.localeCompare(a.date))});
   }
+  if(p==='/api/gallery')return ownerGallery(req,env,workspace);
   if(p==='/api/profile'&&req.method==='PUT'){const d=await req.json();let reviewUrl=String(d.reviewUrl||'').trim();if(reviewUrl){let v;try{v=new URL(reviewUrl)}catch{return json({error:'Enter a valid Google review URL'},400)}if(v.protocol!=='https:'||!['google.com','www.google.com','g.page','maps.app.goo.gl','search.google.com'].includes(v.hostname))return json({error:'Use a Google review link (google.com, g.page or maps.app.goo.gl).'},400)}const profile={name:String(d.name||'My business').slice(0,100),reviewUrl,color:/^#[a-f0-9]{6}$/i.test(d.color)?d.color:'#e85231'};await env.BUCKET.put('profiles/'+workspace,JSON.stringify(profile));return json(profile);}
   if(p==='/api/cards'&&req.method==='POST'){
    if(Number(req.headers.get('Content-Length'))>4500000)return json({error:'Photos are too large.'},413);const d=await req.json();if(!d.title?.trim()||d.title.length>120)return json({error:'Add a job title (up to 120 characters).'},400);
    for(const k of ['before','after'])if(!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d[k]||'')||d[k].length>2000000)return json({error:'Upload two JPEG-compatible photos under 1.5 MB each.'},400);
    const profile=await read(env.BUCKET,'profiles/'+workspace);if(!profile?.name)return json({error:'Save your business name first.'},400);
-   const id=crypto.randomUUID(),card={id,workspace,title:d.title.trim(),neighborhood:String(d.neighborhood||'').slice(0,100),before:d.before,after:d.after,date:new Date().toISOString(),business:profile.name,reviewUrl:profile.reviewUrl,color:profile.color};await env.BUCKET.put('cards/'+workspace+'/'+id,JSON.stringify(card));await env.BUCKET.put('public/'+id,JSON.stringify(card));return json(card,201);
+   const gallery=await read(env.BUCKET,'gallery-config/'+workspace);
+   const inPortfolio=typeof d.inPortfolio==='boolean'?d.inPortfolio:gallery?.autoAdd===true;
+   const id=crypto.randomUUID(),card={id,workspace,inPortfolio,title:d.title.trim(),neighborhood:String(d.neighborhood||'').slice(0,100),before:d.before,after:d.after,date:new Date().toISOString(),business:profile.name,reviewUrl:profile.reviewUrl,color:profile.color};await env.BUCKET.put('cards/'+workspace+'/'+id,JSON.stringify(card));await env.BUCKET.put('public/'+id,JSON.stringify(card));await saveGalleryItem(env.BUCKET,workspace,card);return json(card,201);
   }
-  const del=p.match(/^\/api\/cards\/([a-f0-9-]{36})$/);if(del&&req.method==='DELETE'){if(!await env.BUCKET.head('cards/'+workspace+'/'+del[1]))return json({error:'Card not found'},404);await Promise.all([env.BUCKET.delete('cards/'+workspace+'/'+del[1]),env.BUCKET.delete('public/'+del[1])]);return json({ok:true})}
+  const patch=p.match(/^\/api\/cards\/([a-f0-9-]{36})$/);if(patch&&req.method==='PATCH'){const card=await read(env.BUCKET,'cards/'+workspace+'/'+patch[1]);if(!card)return json({error:'Card not found'},404);const d=await req.json();if(typeof d.inPortfolio!=='boolean')return json({error:'Choose whether to show this job in your gallery.'},400);card.inPortfolio=d.inPortfolio;await env.BUCKET.put('cards/'+workspace+'/'+card.id,JSON.stringify(card));await env.BUCKET.put('public/'+card.id,JSON.stringify(card));await saveGalleryItem(env.BUCKET,workspace,card);return json(card);}
+  const del=p.match(/^\/api\/cards\/([a-f0-9-]{36})$/);if(del&&req.method==='DELETE'){if(!await env.BUCKET.head('cards/'+workspace+'/'+del[1]))return json({error:'Card not found'},404);await Promise.all([env.BUCKET.delete('cards/'+workspace+'/'+del[1]),env.BUCKET.delete('public/'+del[1]),env.BUCKET.delete('gallery-items/'+workspace+'/'+del[1])]);return json({ok:true})}
   return json({error:'Not found'},404);
  }
  let meta='Your work speaks. Make it count.';let image='';const m=p.match(/^\/p\/([a-f0-9-]{36})$/);if(m&&env.BUCKET){const c=await read(env.BUCKET,'public/'+m[1]);if(c)meta=c.title+' · '+c.business;}

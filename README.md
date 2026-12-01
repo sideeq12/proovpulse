@@ -39,6 +39,20 @@ The Site is initially owner-private. Customer links require a publicly accessibl
 
 ## MVP boundaries
 
-No Stripe billing, subscription limits, email sign-in, Google Places autocomplete, QR generator, Google review import, proof-wall embed, or automated SMS/WhatsApp delivery. Sharing opens the device's own composer and does not send messages automatically. Uploads are re-encoded to JPEG before publishing. Offline support covers the application shell, not card creation or cloud data.
+No Stripe billing, subscription limits, email sign-in, Google Places autocomplete, QR generator, Google review import, or automated SMS/WhatsApp delivery. Sharing opens the device's own composer and does not send messages automatically. Uploads are re-encoded to JPEG before publishing. Offline support covers the application shell, not card creation or cloud data.
 
 For a commercial launch, add account authentication/recovery, quotas and abuse protection for public endpoints, scalable paginated image loading/analytics, monitoring, and a privacy/retention policy. Current analytics count session-deduplicated page opens and button clicks and may include automated traffic.
+
+## Business portfolio and website embed
+
+Open **Website** in the app. Save your gallery settings, select the jobs you have permission to display, then copy either your portfolio link or embed code. Gallery display is separate from individual customer handoff links; existing cards are excluded until selected. You can opt into automatic additions for future jobs and exclude individual jobs in the editor.
+
+- `/g/<gallery-id>` is the business portfolio.
+- `/embed/<gallery-id>` is the isolated, responsive gallery.
+- `/embed.js` inserts an auto-resizing iframe for the script snippet.
+- The same public gallery powers both links. Open galleries refresh every 60 seconds; new visits fetch current content. Owners can disable the gallery without breaking individual customer job links.
+- The script accepts `data-columns` (1–3) and `data-limit` (1–24). Visitors can load more work.
+- The React/Next.js and plain iframe snippets use a fixed-height scrolling frame. Adjust the height in the website editor as needed. Wix and GoDaddy can place embeds inside their own fixed-height containers.
+- Scripts/iframes require the relevant editor permissions. WordPress roles or hosted plans may strip them. A strict host Content Security Policy must allow the Proovpulse origin in `script-src` (script snippet) and `frame-src`.
+- The source uses standard script/iframe integration; it has not been installed in live WordPress, Wix, Next.js or GoDaddy accounts in this session.
+- The hosted Site is still owner-private. Change its access through an authorized public launch before using embeds on customer-facing websites. Local snippets using `127.0.0.1` are for testing only; copy snippets from the hosted app for production.
