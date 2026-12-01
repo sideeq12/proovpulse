@@ -1,4 +1,4 @@
-# ProofPulse
+# Proovpulse
 
 An installable mobile-first before-and-after proof-card app. Dependency-free Cloudflare Worker ESM with a responsive web client and R2 persistence.
 
@@ -25,7 +25,7 @@ node scripts/validate-artifact.mjs
 - Persisted, shareable cards with a customer-facing before/after slider
 - Native sharing, SMS/WhatsApp compose links, clipboard links
 - Canvas-generated branded PNG downloads
-- Equal access to Google reviews and private feedback
+- Optional Google review link; private feedback works with or without it
 - Workspace dashboard, search, filtering, sorting, and deletion
 - Opens and review-link click counts (not verified review submissions)
 - PWA manifest, PNG icons, install flow, offline app shell

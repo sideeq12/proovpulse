@@ -1,1 +1,1 @@
-{"name":"proofpulse","version":"1.0.0","private":true,"type":"module","scripts":{"build":"bash scripts/build.sh","test":"node --test tests/*.test.mjs","dev":"node scripts/dev.mjs"}}
+{"name":"proovpulse","version":"1.0.0","private":true,"type":"module","scripts":{"build":"bash scripts/build.sh","test":"node --test tests/*.test.mjs","dev":"node scripts/dev.mjs"}}

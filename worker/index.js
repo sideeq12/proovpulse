@@ -1,4 +1,4 @@
-import { html, client } from './ui.js';
+import { html, client, customerReviewContent } from './ui.js';
 import { icons } from './icons.js';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const safe=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -7,11 +7,11 @@ const hash=async t=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-25
 const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#e85231"/><path d="M114 272h78l36-89 57 155 40-100h73" fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 export default {async fetch(req,env){try{
  const u=new URL(req.url),p=u.pathname;
- if(p==='/app.js')return new Response(client,{headers:{'Content-Type':'text/javascript'}});
+ if(p==='/app.js')return new Response('const customerReviewContent = '+customerReviewContent.toString()+';\n'+client,{headers:{'Content-Type':'text/javascript'}});
  if(/^\/icon-(192|512)\.png$/.test(p))return new Response(Uint8Array.from(atob(icons[p.match(/(192|512)/)[1]]),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/png','Cache-Control':'public, max-age=86400'}});
  if(p==='/icon.svg')return new Response(svg,{headers:{'Content-Type':'image/svg+xml'}});
- if(p==='/manifest.webmanifest')return json({name:'ProofPulse — Your work speaks.',short_name:'ProofPulse',start_url:'/',display:'standalone',background_color:'#f5f7f4',theme_color:'#e85231',icons:[{src:'/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},{src:'/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]});
- if(p==='/sw.js')return new Response(`const C='proofpulse-v2';self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js','/icon.svg'])))});self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin||new URL(e.request.url).pathname.startsWith('/api/'))return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||caches.match('/'))))});`,{headers:{'Content-Type':'text/javascript','Cache-Control':'no-cache'}});
+ if(p==='/manifest.webmanifest')return json({name:'Proovpulse — Your work speaks.',short_name:'Proovpulse',start_url:'/',display:'standalone',background_color:'#f5f7f4',theme_color:'#e85231',icons:[{src:'/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},{src:'/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]});
+ if(p==='/sw.js')return new Response(`const C='proovpulse-v3';self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js','/icon.svg'])))});self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin||new URL(e.request.url).pathname.startsWith('/api/'))return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||caches.match('/'))))});`,{headers:{'Content-Type':'text/javascript','Cache-Control':'no-cache'}});
  if(p.startsWith('/api/')){
   if(!env.BUCKET)return json({error:'Cloud storage is not configured.'},503);
   if(req.method!=='GET'&&req.headers.get('Origin')!==u.origin)return json({error:'Invalid request origin'},403);
@@ -19,6 +19,7 @@ export default {async fetch(req,env){try{
   if(publicMatch){const id=publicMatch[1],action=publicMatch[2],card=await read(env.BUCKET,'public/'+id);if(!card)return json({error:'Card not found'},404);
    if(req.method==='GET'&&!action)return json(card);
    if(req.method==='POST'&&['view','click','feedback'].includes(action)){
+    if(action==='click'&&!card.reviewUrl)return json({error:'This card has no Google review link.'},400);
     if(action==='feedback'){const d=await req.json();if(!d.message?.trim()||d.message.length>3000)return json({error:'Please enter feedback (up to 3,000 characters).'},400);await env.BUCKET.put('feedback/'+card.workspace+'/'+crypto.randomUUID(),JSON.stringify({cardId:id,title:card.title,name:String(d.name||'Customer').slice(0,100),message:d.message.trim(),date:new Date().toISOString()}));}
     else await env.BUCKET.put('events/'+card.workspace+'/'+id+'/'+action+'/'+crypto.randomUUID(),JSON.stringify({date:new Date().toISOString()}));
     return json({ok:true});
@@ -37,7 +38,7 @@ export default {async fetch(req,env){try{
   if(p==='/api/cards'&&req.method==='POST'){
    if(Number(req.headers.get('Content-Length'))>4500000)return json({error:'Photos are too large.'},413);const d=await req.json();if(!d.title?.trim()||d.title.length>120)return json({error:'Add a job title (up to 120 characters).'},400);
    for(const k of ['before','after'])if(!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d[k]||'')||d[k].length>2000000)return json({error:'Upload two JPEG-compatible photos under 1.5 MB each.'},400);
-   const profile=await read(env.BUCKET,'profiles/'+workspace);if(!profile?.name||!profile.reviewUrl)return json({error:'Save your business name and Google review link in Settings first.'},400);
+   const profile=await read(env.BUCKET,'profiles/'+workspace);if(!profile?.name)return json({error:'Save your business name first.'},400);
    const id=crypto.randomUUID(),card={id,workspace,title:d.title.trim(),neighborhood:String(d.neighborhood||'').slice(0,100),before:d.before,after:d.after,date:new Date().toISOString(),business:profile.name,reviewUrl:profile.reviewUrl,color:profile.color};await env.BUCKET.put('cards/'+workspace+'/'+id,JSON.stringify(card));await env.BUCKET.put('public/'+id,JSON.stringify(card));return json(card,201);
   }
   const del=p.match(/^\/api\/cards\/([a-f0-9-]{36})$/);if(del&&req.method==='DELETE'){if(!await env.BUCKET.head('cards/'+workspace+'/'+del[1]))return json({error:'Card not found'},404);await Promise.all([env.BUCKET.delete('cards/'+workspace+'/'+del[1]),env.BUCKET.delete('public/'+del[1])]);return json({ok:true})}
