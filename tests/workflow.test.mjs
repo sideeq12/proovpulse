@@ -70,7 +70,7 @@ test('embed loader and public portfolio pages are browser-ready without owner cr
 test('anonymous visitors get public landing pages and cannot read or mutate owner data using old keys',async()=>{
  const owner='auth-owner',card=await(await call('cards','POST',{title:'Owner-only editing',before:'data:image/jpeg;base64,AAA=',after:'data:image/jpeg;base64,AAA='},'c'.repeat(64))).json();
  const root=await worker.fetch(new Request('https://test.local/'),{BUCKET});assert.equal(root.status,200);assert.match(await root.text(),/Create your free account/);
- const app=await worker.fetch(new Request('https://test.local/app'),{BUCKET});assert.equal(app.status,302);assert.equal(app.headers.get('location'),'/signin-with-chatgpt?return_to=%2Fapp');
+ const app=await worker.fetch(new Request('https://test.local/app'),{BUCKET});assert.equal(app.status,302);assert.equal(app.headers.get('location'),'/auth/sign-in');
  for(const path of ['/app/settings','/app/jobs'])assert.equal((await worker.fetch(new Request('https://test.local'+path),{BUCKET})).status,302);
  for(const [path,method,body] of [['workspace','GET'],['profile','PUT',{name:'Intruder'}],['cards','POST',{}],['gallery','PUT',{}],['cards/'+card.id,'DELETE'],['cards/'+card.id,'PATCH',{inPortfolio:true}],['account/import','POST',{workspaceKey:'c'.repeat(64)}]])assert.equal((await call(path,method,body,'')).status,401);
  const bearer=await worker.fetch(new Request('https://test.local/api/workspace',{headers:{Authorization:'Bearer '+'c'.repeat(64)}}),{BUCKET});assert.equal(bearer.status,401);

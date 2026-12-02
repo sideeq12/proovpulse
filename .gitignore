@@ -1,2 +1,8 @@
 dist/
 site.tar.gz
+node_modules/
+.netlify/
+.env
+.env.*
+!.env.example
+*.log

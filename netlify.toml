@@ -1,0 +1,18 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# The function's /* route owns application pages, APIs, media and auth routes.
+# Never add a static SPA fallback: it would bypass server-side route handling.
+
+[dev]
+  framework = "#static"
+  publish = "dist"
+  port = 8888

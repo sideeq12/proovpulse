@@ -1,69 +1,136 @@
 # Proovpulse
 
-An installable mobile-first before-and-after proof-card app. Dependency-free Cloudflare Worker ESM with a responsive web client and R2 persistence.
+A mobile-first PWA for before-and-after job cards, customer feedback, business portfolios, and automatically updated website galleries.
 
-## Run locally
+**This repository is configured for Netlify Functions + Netlify Blobs + Supabase email authentication.** It does not require ChatGPT sign-in, Cloudflare bindings, or Google Business Profile API approval on Netlify.
 
-Use Node 22 or later:
+## Deploy on Netlify
+
+Connect this Git repository to Netlify. If your current remote is the earlier Sites repository, first push the project to a GitHub/GitLab/Bitbucket repository you control and can connect to Netlify. Do not replace or expose repository credentials.
+
+| Setting | Value |
+| --- | --- |
+| Repository/project root | This folder, containing `package.json` and `netlify.toml` |
+| Base directory | Leave blank when connecting this repository |
+| Build command | `npm run build` |
+| Publish directory | `dist` (no leading `/`) |
+| Functions directory | `netlify/functions` |
+| Node version | `22` |
+
+`netlify.toml` already defines the settings. Deploy using Netlify's connected Git build or the Netlify CLI. **Dragging only `dist` into Netlify is insufficient:** it uploads the static fallback, without the server function.
+
+The `/*` function serves pages, APIs, auth, photos, and PWA assets. The publish directory contains only a safe landing-page fallback; server source, credentials, `.env` files, and the local test-account simulator are never copied there.
+
+### 1. Configure Supabase Auth
+
+Create a Supabase project and open its Authentication settings:
+
+1. Enable the Email provider and allow new-user signup.
+2. In **Email Templates**, update **Magic Link** and **Confirm Signup** to include the numeric `{{ .Token }}` code. Use [supabase/email-code.html](supabase/email-code.html) as the template. This app uses email codes, not confirmation-link callbacks.
+3. Set the Supabase Site URL to your actual Netlify URL or custom domain.
+4. Configure **custom SMTP** for email delivery to real users. Supabase's default sender is restricted to project-team addresses and is for testing. See [Supabase SMTP documentation](https://supabase.com/docs/guides/auth/auth-smtp).
+5. Copy the project URL and **publishable** key (a legacy `anon` key is also supported). No service-role key is needed.
+
+See [Supabase's passwordless email documentation](https://supabase.com/docs/guides/auth/auth-email-passwordless) for provider settings. Google OAuth and Google Business Profile are not required for this signup flow.
+
+### 2. Add Netlify environment variables
+
+In Netlify's project environment settings, add these values with **Functions** scope. Redeploy after changing them.
+
+| Name | Value |
+| --- | --- |
+| `SUPABASE_URL` | Your Supabase project URL |
+| `SUPABASE_PUBLISHABLE_KEY` | Your Supabase publishable key |
+| `PROOVPULSE_BLOB_STORE` | Optional; defaults to `proovpulse` |
+
+`SUPABASE_ANON_KEY` is accepted as a fallback to `SUPABASE_PUBLISHABLE_KEY`. Use one public/publishable key, not both. Keep actual values out of Git. [.env.example](.env.example) contains names and placeholders only.
+
+Without auth configuration, the public landing page still works and `/auth/sign-in` explicitly reports that sign-in is being set up. It never falls back to fake production accounts.
+
+### 3. Storage
+
+Netlify automatically provisions access to Blobs for deployed Functions. No separate R2 credentials or database setup is required.
+
+- Production uses a site-wide `proovpulse` store that persists across deployments.
+- Deploy Previews and branch previews use deploy-specific stores, isolated from production. Their data is not a production backup and may be discarded with the deploy.
+- Strong consistency is used for reads and writes. Ownership reservations use atomic create-only writes.
+- Photos are stored separately from job metadata. Workspace and public-card APIs return photo URLs, keeping responses small as job histories grow.
+
+The implementation follows [Netlify's Functions API](https://docs.netlify.com/build/functions/api/) and [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/).
+
+### 4. Verify after deployment
+
+1. Open `/healthz`. `authenticationConfigured` should be `true` after setting the environment variables.
+2. Create an owner account with an email code. Check delivery with an address outside your Supabase project team after SMTP is configured.
+3. Save a business name; the Google review link is optional.
+4. Publish a job with real before-and-after photos and send its link to a second browser while signed out.
+5. Confirm customer viewing/feedback works anonymously, while `/app` and owner APIs require sign-in.
+6. Enable **Website**, select a job, and test the generated script/iframe on another website. Copy production snippets from the deployed Netlify app, not localhost.
+7. Sign out and verify protected pages require sign-in again.
+
+## Run and test locally
+
+Requires Node 22 or later:
+
+```sh
+npm ci
+npm test
+npm run build
+```
+
+For a quick UI/demo preview:
 
 ```sh
 npm run dev
 ```
 
-Open http://127.0.0.1:3000. Local data is stored in `/tmp/proofpulse-dev-data`, separate from hosted data.
+Open http://127.0.0.1:3000. This command has a clearly labeled **development-only account simulator** and stores demo data in `/tmp/proofpulse-dev-data`. It does not send real email and is not included in the Netlify function.
+
+To use the actual Netlify runtime, install/run Netlify CLI through the provided command:
 
 ```sh
-npm test
-npm run build
-node scripts/validate-artifact.mjs
+cp .env.example .env
+# Fill in the real Supabase project URL and publishable key in .env.
+npm run dev:netlify
 ```
 
-## Included
+The command builds the static fallback, then invokes `npx netlify-cli dev` on port 8888; it may download the CLI on first use. The static-framework configuration ensures the local fake-account server is not started by Netlify Dev. Netlify Dev loads `.env` and emulates local Blobs. The production SMTP/email-code setup is still required, or use your own local Supabase instance.
 
-- Business profile and brand color
-- Mobile camera/file uploads with JPEG compression
-- Persisted, shareable cards with a customer-facing before/after slider
-- Native sharing, SMS/WhatsApp compose links, clipboard links
-- Canvas-generated branded PNG downloads
-- Optional Google review link; private feedback works with or without it
-- Account-protected workspace, search, filtering, sorting, and deletion
-- Opens and review-link click counts (not verified review submissions)
-- PWA manifest, PNG icons, install flow, offline app shell
-- Managed ChatGPT account sign-in, logout, account-scoped storage, and public customer pages
+Tests use isolated in-memory provider/storage fixtures. They cover email-code verification, refresh and logout, cookie protection, forged-identity rejection, account isolation, anonymous customer access, portfolio updates, create-only ownership claims, and image-free metadata responses. Real SMTP delivery, real provider credentials, and a live Netlify deployment cannot be verified without your configured accounts.
 
-## Access and hosting
+## Application routes
 
-`.openai/hosting.json` declares the Site and R2 `BUCKET` binding. Sites provisions storage at deployment.
+| Route | Access |
+| --- | --- |
+| `/` | Public signup landing; signed-in owners go to `/app` |
+| `/auth/sign-in`, `/auth/email`, `/auth/verify` | Email-code signup/login |
+| `/auth/sign-out` | POST logout; GET shows confirmation |
+| `/app` and owner APIs | Verified Supabase session required |
+| `/p/<id>` | Customer job page, no account required |
+| `/g/<id>` | Business portfolio, no account required |
+| `/embed/<id>` and `/embed.js` | Website gallery, no account required |
+| `/media/<id>/before.jpg`, `/media/<id>/after.jpg` | Images for shared jobs |
 
-Hosted owner identity comes from Sites-managed ChatGPT sign-in. The trusted `oai-authenticated-user-id` and email headers are supplied by the hosting gateway. Do not expose this Worker through a proxy that accepts user-supplied identity headers. Each account has a stable, separate workspace. Old bearer workspace keys no longer authorize any owner API.
+Sessions are validated server-side with Supabase. Access and refresh tokens stay in host-only, HttpOnly, SameSite cookies; HTTPS cookies also use Secure and `__Host-` names. Netlify does not trust client-supplied `oai-authenticated-*` headers or old bearer workspace keys. Owner writes and authentication forms require same-origin requests. Owner pages are not cached or frameable. Auth-provider outages fail closed.
 
-- `/` is a public signup landing page; signed-in owners are directed to `/app`.
-- `/app` and its child routes require managed sign-in.
-- `/api/session` and owner APIs require a verified owner identity. Owner writes also require a same-origin `Origin` header.
-- `/p/<id>`, `/g/<id>`, `/embed/<id>`, public gallery APIs, and their photo assets do not require customer login.
-- Sign-in and sign-out use the platform-owned `/signin-with-chatgpt` and `/signout-with-chatgpt` routes. There is no separate password database, custom OAuth server, email magic-link sender, or Google Business Profile integration.
-- Private owner pages and API responses are not cached. The service worker caches only static app assets, with a generic offline page.
+## Website gallery
 
-Earlier workspaces can be linked once to a signed-in account using **Settings → Import earlier workspace**, before creating a new business. The original secret is hashed server-side, a conditional R2 ownership reservation prevents two accounts from claiming the same workspace, and existing public job/gallery links remain intact. The original data is retained; the old key is no longer an editing credential. Account access on another device comes from signing into the same managed account.
+Open **Website** to enable a gallery, choose jobs, and copy a portfolio link or platform-specific snippet.
 
-The local server has a clearly labeled development-only sign-in simulator. It binds to loopback, validates the Host and Origin headers, removes client-supplied identity headers, and issues an HttpOnly local test-session cookie. The simulator is in `scripts/dev.mjs` only and is never included in the production Worker. Its fake email/name form is not production authentication; local test sessions are reset when the server restarts.
+- New visits fetch current selected work; open galleries refresh every 60 seconds.
+- Existing cards are excluded until selected. Future jobs can be included automatically, with a per-job override.
+- Scripts insert an isolated, responsive iframe. React/Next.js and iframe fallback snippets also work without client script initialization.
+- WordPress roles/plans must permit scripts or iframes. Wix and GoDaddy may require manually setting their outer embed height. A strict host CSP must allow your Netlify origin.
+- Disabling a gallery does not break individual job links. Deleting a card also removes its stored photos and gallery entry.
 
-## MVP boundaries
+## Migrating earlier data
 
-No Stripe billing, subscription limits, standalone email magic-link sign-in, Google Places autocomplete, QR generator, Google review import, or automated SMS/WhatsApp delivery. Sharing opens the device's own composer and does not send messages automatically. Uploads are re-encoded to JPEG before publishing. Offline support covers the application shell, not card creation or cloud data.
+The previous hosted Sites/Cloudflare deployment, local demo files, and Netlify Blobs are separate storage systems. **Existing data and owner accounts are not transferred automatically.** Old ChatGPT identities are not Supabase identities, and copied old URLs still point to the previous host.
 
-For a commercial launch, add quotas and abuse protection for public endpoints, scalable paginated image loading/analytics, monitoring, and a privacy/retention policy. Current analytics count session-deduplicated page opens and button clicks and may include automated traffic.
+The one-time earlier-workspace import is only usable after its source records have been migrated into the destination store. It does not fetch data from the old host. Plan an explicit data export/import and account-ownership mapping before switching an existing business to Netlify. Keep the prior deployment intact until migration is verified.
 
-## Business portfolio and website embed
+## Current scope
 
-Open **Website** in the app. Save your gallery settings, select the jobs you have permission to display, then copy either your portfolio link or embed code. Gallery display is separate from individual customer handoff links; existing cards are excluded until selected. You can opt into automatic additions for future jobs and exclude individual jobs in the editor.
+Includes job cards, branded image downloads, SMS/WhatsApp compose links, optional Google review links, private feedback, portfolios, and website embeds. Click counts do not prove that a Google review was posted. The PWA requires a connection for account access and cloud data.
 
-- `/g/<gallery-id>` is the business portfolio.
-- `/embed/<gallery-id>` is the isolated, responsive gallery.
-- `/embed.js` inserts an auto-resizing iframe for the script snippet.
-- The same public gallery powers both links. Open galleries refresh every 60 seconds; new visits fetch current content. Owners can disable the gallery without breaking individual customer job links.
-- The script accepts `data-columns` (1–3) and `data-limit` (1–24). Visitors can load more work.
-- The React/Next.js and plain iframe snippets use a fixed-height scrolling frame. Adjust the height in the website editor as needed. Wix and GoDaddy can place embeds inside their own fixed-height containers.
-- Scripts/iframes require the relevant editor permissions. WordPress roles or hosted plans may strip them. A strict host Content Security Policy must allow the Proovpulse origin in `script-src` (script snippet) and `frame-src`.
-- The source uses standard script/iframe integration; it has not been installed in live WordPress, Wix, Next.js or GoDaddy accounts in this session.
-- The beta is intended for public access with account-protected owner routes. Local snippets using `127.0.0.1` are for testing only; copy snippets from the hosted app for production.
+Stripe billing, automated message delivery, Google review importing, and Google Business Profile OAuth are not included. Add production monitoring, quotas, and stronger public-endpoint abuse controls before a broad commercial launch.
