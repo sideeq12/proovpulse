@@ -1,3 +1,4 @@
+import { requestOwner, accountWorkspace, bindAccountWorkspace, importLegacyWorkspace, publicLanding } from './auth.js';
 import { galleryRoutes, ownerGallery, saveGalleryItem } from './gallery.js';
 import { html, client, customerReviewContent } from './ui.js';
 import { icons } from './icons.js';
@@ -7,27 +8,34 @@ const read=async(b,k)=>{const o=await b.get(k);return o?o.json():null};
 const hash=async t=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))).map(x=>x.toString(16).padStart(2,'0')).join('');
 const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#e85231"/><path d="M114 272h78l36-89 57 155 40-100h73" fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 export default {async fetch(req,env){try{
- const u=new URL(req.url),p=u.pathname;
+ const u=new URL(req.url),p=u.pathname,owner=requestOwner(req);
+ if(p==='/')return owner?new Response(null,{status:302,headers:{Location:'/app','Cache-Control':'private, no-store'}}):new Response(publicLanding,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+ if((p==='/app'||p.startsWith('/app/'))&&!owner)return new Response(null,{status:302,headers:{Location:'/signin-with-chatgpt?return_to='+encodeURIComponent('/app'),'Cache-Control':'private, no-store'}});
+ if(p==='/api/session'&&req.method!=='GET')return json({error:'Method not allowed'},405);
+ if(p==='/api/session')return owner?json({user:{name:owner.name,email:owner.email},localPreview:env.LOCAL_PREVIEW===true}):json({error:'Sign in to manage your business.',signInUrl:'/signin-with-chatgpt?return_to=%2Fapp'},401);
  const galleryResponse=await galleryRoutes(req,env);if(galleryResponse)return galleryResponse;
  if(p==='/app.js')return new Response('const customerReviewContent = '+customerReviewContent.toString()+';\n'+client,{headers:{'Content-Type':'text/javascript'}});
  if(/^\/icon-(192|512)\.png$/.test(p))return new Response(Uint8Array.from(atob(icons[p.match(/(192|512)/)[1]]),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/png','Cache-Control':'public, max-age=86400'}});
  if(p==='/icon.svg')return new Response(svg,{headers:{'Content-Type':'image/svg+xml'}});
  if(p==='/manifest.webmanifest')return json({name:'Proovpulse — Your work speaks.',short_name:'Proovpulse',start_url:'/',display:'standalone',background_color:'#f5f7f4',theme_color:'#e85231',icons:[{src:'/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},{src:'/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]});
- if(p==='/sw.js')return new Response(`const C='proovpulse-v4';self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['/','/app.js','/icon.svg'])))});self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin||new URL(e.request.url).pathname.startsWith('/api/'))return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||caches.match('/'))))});`,{headers:{'Content-Type':'text/javascript','Cache-Control':'no-cache'}});
+ if(p==='/sw.js')return new Response(`const C='proovpulse-accounts-v1';self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['/app.js','/icon.svg','/icon-192.png','/icon-512.png'])))});self.addEventListener('activate',e=>e.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==C).map(k=>caches.delete(k))))])));self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith('/api/'))return;if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).catch(()=>new Response('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Proovpulse is offline</title><main style="font:18px system-ui;max-width:500px;margin:15vh auto;padding:24px"><h1>You’re offline.</h1><p>Reconnect to sign in, view your jobs, or publish your work.</p></main>',{headers:{'Content-Type':'text/html'}})));return}e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))});`,{headers:{'Content-Type':'text/javascript','Cache-Control':'no-cache'}});
  if(p.startsWith('/api/')){
   if(!env.BUCKET)return json({error:'Cloud storage is not configured.'},503);
   if(req.method!=='GET'&&req.headers.get('Origin')!==u.origin)return json({error:'Invalid request origin'},403);
   const publicMatch=p.match(/^\/api\/public\/([a-f0-9-]{36})(?:\/(view|click|feedback))?$/);
   if(publicMatch){const id=publicMatch[1],action=publicMatch[2],card=await read(env.BUCKET,'public/'+id);if(!card)return json({error:'Card not found'},404);
-   if(req.method==='GET'&&!action)return json(card);
+   if(req.method==='GET'&&!action){const {workspace,...visible}=card;return json(visible);}
    if(req.method==='POST'&&['view','click','feedback'].includes(action)){
     if(action==='click'&&!card.reviewUrl)return json({error:'This card has no Google review link.'},400);
-    if(action==='feedback'){const d=await req.json();if(!d.message?.trim()||d.message.length>3000)return json({error:'Please enter feedback (up to 3,000 characters).'},400);await env.BUCKET.put('feedback/'+card.workspace+'/'+crypto.randomUUID(),JSON.stringify({cardId:id,title:card.title,name:String(d.name||'Customer').slice(0,100),message:d.message.trim(),date:new Date().toISOString()}));}
+    if(action==='feedback'){const d=await req.json();if(typeof d.message!=='string'||!d.message.trim()||d.message.length>3000)return json({error:'Please enter feedback (up to 3,000 characters).'},400);await env.BUCKET.put('feedback/'+card.workspace+'/'+crypto.randomUUID(),JSON.stringify({cardId:id,title:card.title,name:String(d.name||'Customer').slice(0,100),message:d.message.trim(),date:new Date().toISOString()}));}
     else await env.BUCKET.put('events/'+card.workspace+'/'+id+'/'+action+'/'+crypto.randomUUID(),JSON.stringify({date:new Date().toISOString()}));
     return json({ok:true});
    }return json({error:'Method not allowed'},405);
   }
-  const token=(req.headers.get('Authorization')||'').replace('Bearer ','');if(!/^[a-f0-9]{64}$/.test(token))return json({error:'Workspace key required'},401);const workspace=await hash(token);
+  if(!owner)return json({error:'Sign in to manage your business.'},401);
+  if(p==='/api/account/import')return importLegacyWorkspace(req,env,owner);
+  const account=await accountWorkspace(env.BUCKET,owner);
+  const workspace=req.method==='GET'?account.workspace:await bindAccountWorkspace(env.BUCKET,owner);
   if(p==='/api/workspace'&&req.method==='GET'){
    const profile=await read(env.BUCKET,'profiles/'+workspace);
    const gallery=await read(env.BUCKET,'gallery-config/'+workspace);
@@ -51,6 +59,7 @@ export default {async fetch(req,env){try{
   const del=p.match(/^\/api\/cards\/([a-f0-9-]{36})$/);if(del&&req.method==='DELETE'){if(!await env.BUCKET.head('cards/'+workspace+'/'+del[1]))return json({error:'Card not found'},404);await Promise.all([env.BUCKET.delete('cards/'+workspace+'/'+del[1]),env.BUCKET.delete('public/'+del[1]),env.BUCKET.delete('gallery-items/'+workspace+'/'+del[1])]);return json({ok:true})}
   return json({error:'Not found'},404);
  }
- let meta='Your work speaks. Make it count.';let image='';const m=p.match(/^\/p\/([a-f0-9-]{36})$/);if(m&&env.BUCKET){const c=await read(env.BUCKET,'public/'+m[1]);if(c)meta=c.title+' · '+c.business;}
- return new Response(html.replace('<!--META-->',`<meta property="og:title" content="${safe(meta)}"><meta name="description" content="Create and share beautiful before-and-after job cards. Turn great work into honest customer reviews.">`),{headers:{'Content-Type':'text/html; charset=utf-8','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}});
+ const publicCard=p.match(/^\/p\/([a-f0-9-]{36})$/);if(p!=='/app'&&!p.startsWith('/app/')&&!publicCard)return new Response('Not found',{status:404,headers:{'Content-Type':'text/plain'}});
+ let meta='Your work speaks. Make it count.';const m=p.match(/^\/p\/([a-f0-9-]{36})$/);if(m&&env.BUCKET){const c=await read(env.BUCKET,'public/'+m[1]);if(c)meta=c.title+' · '+c.business;}
+ return new Response(html.replace('<!--META-->',`<meta property="og:title" content="${safe(meta)}"><meta name="description" content="Create and share beautiful before-and-after job cards. Turn great work into honest customer reviews.">`),{headers:{'Content-Type':'text/html; charset=utf-8','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Cache-Control':owner?'private, no-store':'no-store','Vary':'Cookie',...(p==='/app'||p.startsWith('/app/')?{'Content-Security-Policy':"frame-ancestors 'none'",'X-Frame-Options':'DENY'}:{})}});
  }catch(e){console.error(e);return json({error:'Something went wrong. Please try again.'},500)}}};
