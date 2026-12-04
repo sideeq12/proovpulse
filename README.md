@@ -117,8 +117,11 @@ Sessions are validated server-side with Supabase. Access and refresh tokens stay
 
 Open **Website** to enable a gallery, choose jobs, and copy a portfolio link or platform-specific snippet.
 
+- The standalone portfolio has a featured before/after slider, a searchable project collection, location filters, chronological sorting, a full-size project viewer, and business contact links.
+- Set your service area, introduction, heading, brand color, and contact-button text in Website settings.
 - New visits fetch current selected work; open galleries refresh every 60 seconds.
 - Existing cards are excluded until selected. Future jobs can be included automatically, with a per-job override.
+- Embed snippets support `data-theme="light"` or `"dark"` and `data-heading="false"` to hide the business heading inside an existing website section.
 - Scripts insert an isolated, responsive iframe. React/Next.js and iframe fallback snippets also work without client script initialization.
 - WordPress roles/plans must permit scripts or iframes. Wix and GoDaddy may require manually setting their outer embed height. A strict host CSP must allow your Netlify origin.
 - Disabling a gallery does not break individual job links. Deleting a card also removes its stored photos and gallery entry.

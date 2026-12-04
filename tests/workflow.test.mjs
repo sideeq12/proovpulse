@@ -122,3 +122,24 @@ test('a new business cannot be replaced by importing another workspace',async()=
 test('service worker never caches owner HTML or private API responses',async()=>{
  const sw=await(await worker.fetch(new Request('https://test.local/sw.js'),{BUCKET})).text();new vm.Script(sw);assert.ok(!sw.includes("addAll(['/','"));assert.ok(sw.includes("u.pathname.startsWith('/api/')"));assert.ok(sw.includes("e.request.mode==='navigate'"));
 });
+
+test('portfolio search, location filters, and sorting cover all public projects before pagination',async()=>{
+ const owner='portfolio-browser';await call('profile','PUT',{name:'Portfolio Business',color:'#234b67'},owner);
+ const config=await(await call('gallery','PUT',{enabled:true,autoAdd:true,title:'A better first impression.',serviceArea:'Austin',contactLabel:'Discuss your project',contactUrl:'https://example.com/contact'},owner)).json();
+ const base={before:'data:image/jpeg;base64,AAA=',after:'data:image/jpeg;base64,AAA='};
+ const first=await(await call('cards','POST',{...base,title:'Driveway restoration',neighborhood:'Oakridge'},owner)).json();
+ await call('cards','POST',{...base,title:'Deck refresh',neighborhood:'Barton Hills'},owner);
+ await call('cards','POST',{...base,title:'Private job',neighborhood:'Hidden Neighborhood',inPortfolio:false},owner);
+ const get=async query=>(await(await worker.fetch(new Request('https://test.local/api/galleries/'+config.id+(query||'')),{BUCKET})).json());
+ const all=await get('?limit=1');assert.equal(all.total,2);assert.equal(all.overallTotal,2);assert.deepEqual(all.areas,['Barton Hills','Oakridge']);assert.equal(all.serviceArea,'Austin');assert.equal(all.contactLabel,'Discuss your project');assert.ok(all.featured);assert.ok(all.revision);
+ const filtered=await get('?q=DRIVEWAY&area=Oakridge&limit=1');assert.equal(filtered.total,1);assert.equal(filtered.cards[0].id,first.id);
+ assert.equal((await get('?q=Private')).total,0);assert.equal((await get('?area=Hidden%20Neighborhood')).total,0);
+ const beforeDelete=all.revision;await call('cards/'+first.id,'DELETE',null,owner);assert.notEqual((await get()).revision,beforeDelete);
+});
+
+test('standalone portfolios and embedded sections have distinct layouts and safe appearance options',async()=>{
+ const id=crypto.randomUUID();const embedded=await(await worker.fetch(new Request('https://test.local/embed/'+id+'?theme=dark&heading=false'),{BUCKET})).text();
+ assert.ok(embedded.includes('class="embedded"'));assert.ok(embedded.includes('data-theme="dark"'));assert.ok(embedded.includes('data-heading="false"'));assert.ok(embedded.includes('id="search"'));assert.ok(embedded.includes('id="dialog"'));
+ const page=await(await worker.fetch(new Request('https://test.local/g/'+id),{BUCKET})).text();assert.ok(page.includes('id="featured"'));assert.ok(page.includes('Let’s make your project next.'));assert.ok(page.includes('Share portfolio'));
+ const invalid=await(await worker.fetch(new Request('https://test.local/embed/'+id+'?theme=%22%3E%3Cscript%3E'),{BUCKET})).text();assert.ok(invalid.includes('data-theme="light"'));assert.ok(!invalid.includes('data-theme=""><script>'));
+});
