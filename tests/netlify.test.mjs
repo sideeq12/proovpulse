@@ -53,7 +53,11 @@ test('Netlify serves public pages but ignores forged native identity headers and
 
 test('email-code sign-in validates origin and code before issuing protected session cookies', async () => {
   const { call, calls } = fixture();
-  assert.equal((await call('/auth/sign-in')).status, 200);
+  const signIn = await call('/auth/sign-in');
+  assert.equal(signIn.status, 200);
+  // Preserve Origin on same-site form POSTs so the CSRF check accepts them.
+  assert.equal(signIn.headers.get('Referrer-Policy'), 'same-origin');
+  assert.equal((await call('/auth/email', { method: 'POST', body: 'email=owner%40example.test', origin: 'null' })).status, 403);
   assert.equal((await call('/auth/email', { method: 'POST', body: 'email=owner%40example.test', origin: 'https://evil.example' })).status, 403);
   assert.equal((await call('/auth/email', { method: 'POST', body: 'email=bad' })).status, 400);
   const sent = await call('/auth/email', { method: 'POST', body: 'email=owner%40example.test' });

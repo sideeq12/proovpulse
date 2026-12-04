@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
 const escape = value => String(value || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pageHeaders = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "frame-ancestors 'none'", 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' };
+const pageHeaders = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "frame-ancestors 'none'", 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' };
 export function authPage({ email = '', code = false, error = '', configured = true, signOut = false } = {}) {
   const content = !configured
     ? '<h1>Sign-in is being set up.</h1><p>The site owner needs to configure Supabase email authentication before accounts can be created.</p><a href="/">Back to Proovpulse</a>'
