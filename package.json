@@ -11,7 +11,8 @@
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.12",
-    "@supabase/supabase-js": "^2.120.0"
+    "@supabase/supabase-js": "^2.120.0",
+    "aws4fetch": "^1.0.20"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

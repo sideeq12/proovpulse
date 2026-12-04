@@ -2,7 +2,7 @@
 
 A mobile-first PWA for before-and-after job cards, customer feedback, business portfolios, and automatically updated website galleries.
 
-**This repository is configured for Netlify Functions + Netlify Blobs + Supabase email authentication.** It does not require ChatGPT sign-in, Cloudflare bindings, or Google Business Profile API approval on Netlify.
+**This repository supports Netlify Functions + Supabase Auth + Supabase Postgres + Cloudflare R2.** Follow [STORAGE-SETUP.md](STORAGE-SETUP.md) to configure and activate the new storage. Existing deployments keep Netlify Blobs until an explicit migration and backend switch. Google Business Profile approval is not required.
 
 ## Deploy on Netlify
 
@@ -29,7 +29,7 @@ Create a Supabase project and open its Authentication settings:
 2. In **Email Templates**, update **Magic Link** and **Confirm Signup** to include the numeric `{{ .Token }}` code. Use [supabase/email-code.html](supabase/email-code.html) as the template. This app uses email codes, not confirmation-link callbacks.
 3. Set the Supabase Site URL to your actual Netlify URL or custom domain.
 4. Configure **custom SMTP** for email delivery to real users. Supabase's default sender is restricted to project-team addresses and is for testing. See [Supabase SMTP documentation](https://supabase.com/docs/guides/auth/auth-smtp).
-5. Copy the project URL and **publishable** key (a legacy `anon` key is also supported). No service-role key is needed.
+5. Copy the project URL and **publishable** key (a legacy `anon` key is also supported). Auth uses this key; the new Postgres storage separately requires a server-only service-role key.
 
 See [Supabase's passwordless email documentation](https://supabase.com/docs/guides/auth/auth-email-passwordless) for provider settings. Google OAuth and Google Business Profile are not required for this signup flow.
 
@@ -43,20 +43,17 @@ In Netlify's project environment settings, add these values with **Functions** s
 | `SUPABASE_PUBLISHABLE_KEY` | Your Supabase publishable key |
 | `PROOVPULSE_BLOB_STORE` | Optional; defaults to `proovpulse` |
 
-`SUPABASE_ANON_KEY` is accepted as a fallback to `SUPABASE_PUBLISHABLE_KEY`. Use one public/publishable key, not both. Keep actual values out of Git. [.env.example](.env.example) contains names and placeholders only.
+`SUPABASE_ANON_KEY` is accepted as a fallback to `SUPABASE_PUBLISHABLE_KEY`. Use one public/publishable key, not both. Keep actual values out of Git. Use [.env.example](.env.example) for Auth variable names and [.env.storage.example](.env.storage.example) for the new storage variables; never commit local credentials.
 
 Without auth configuration, the public landing page still works and `/auth/sign-in` explicitly reports that sign-in is being set up. It never falls back to fake production accounts.
 
 ### 3. Storage
 
-Netlify automatically provisions access to Blobs for deployed Functions. No separate R2 credentials or database setup is required.
+The target backend uses **Supabase Postgres for business records** and **private Cloudflare R2 for binary photos**. `/media` routes check the card and redirect to a 60-second signed R2 URL, so photo downloads bypass Netlify bandwidth. R2 CORS must allow the application origin for branded image downloads.
 
-- Production uses a site-wide `proovpulse` store that persists across deployments.
-- Deploy Previews and branch previews use deploy-specific stores, isolated from production. Their data is not a production backup and may be discarded with the deploy.
-- Strong consistency is used for reads and writes. Ownership reservations use atomic create-only writes.
-- Photos are stored separately from job metadata. Workspace and public-card APIs return photo URLs, keeping responses small as job histories grow.
+Follow [STORAGE-SETUP.md](STORAGE-SETUP.md) for SQL, bucket permissions, credentials, CORS, and the migration procedure. Set `PROOVPULSE_STORAGE_BACKEND=supabase-r2` only after configuration and any existing data migration are complete. Missing cloud credentials fail closed; they never silently write to a different store.
 
-The implementation follows [Netlify's Functions API](https://docs.netlify.com/build/functions/api/) and [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/).
+Until that explicit switch, Netlify Blobs remains the compatibility backend. Production data persists across deployments; previews use isolated stores. The migration never deletes the source. Do not switch an existing business to an empty destination.
 
 ### 4. Verify after deployment
 

@@ -1,9 +1,10 @@
 import worker from '../../worker/index.js';
 import { createClient } from '@supabase/supabase-js';
 import { authenticationRoute, ownerSession, withSessionCookies, authConfiguration } from './auth.mjs';
-import { lazyBucket, netlifyBucket } from './storage.mjs';
+import { lazyBucket } from './storage.mjs';
+import { applicationBucket } from './cloud-storage.mjs';
 
-export function createNetlifyHandler({ env = process.env, createSupabaseClient = createClient, bucketFactory = netlifyBucket, application = worker } = {}) {
+export function createNetlifyHandler({ env = process.env, createSupabaseClient = createClient, bucketFactory = applicationBucket, application = worker } = {}) {
   return async function handler(request, context = {}) {
     const url = new URL(request.url), path = url.pathname;
     try {
@@ -11,6 +12,7 @@ export function createNetlifyHandler({ env = process.env, createSupabaseClient =
       const authResponse = await authenticationRoute(request, env, createSupabaseClient);
       if (authResponse) return authResponse;
       if (path === '/healthz') return Response.json({ ok: true, authenticationConfigured: !!authConfiguration(env) }, { headers: { 'Cache-Control': 'no-store' } });
+      if (env.PROOVPULSE_READ_ONLY === 'true' && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return Response.json({ error: 'Storage maintenance in progress. Please try again shortly.' }, { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '120' } });
       const privateAPI = path.startsWith('/api/') && !path.startsWith('/api/public/') && !path.startsWith('/api/galleries/');
       const needsOwner = path === '/' || path === '/app' || path.startsWith('/app/') || privateAPI;
       const session = needsOwner ? await ownerSession(request, env, createSupabaseClient) : { owner: null, cookies: [] };
