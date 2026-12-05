@@ -1,6 +1,6 @@
 # Deploy Proovpulse on Cloudflare Workers
 
-The Worker serves the website, owner pages, Supabase email authentication, APIs,
+The Worker serves the website, owner pages, Supabase email-link authentication, APIs,
 public portfolios, and embed scripts. Supabase Postgres stores all business records;
 private Cloudflare R2 stores photos. Netlify is not required for this deployment.
 The Worker never falls back to Netlify Blobs or trusts client identity headers.
@@ -94,8 +94,11 @@ uploads currently go through the server. The CORS setting enables branded canvas
 image downloads; photos still download directly from R2 after a controlled redirect.
 
 In Supabase Authentication > URL Configuration, change Site URL to your Worker
-URL (or the final custom domain). Email templates must include numeric
-`{{ .Token }}` codes. Configure custom SMTP for delivery beyond project-team test
+URL (or the final custom domain). Keep the default Confirm Signup and Magic Link templates with
+`{{ .ConfirmationURL }}`. No email template editing is needed. The application
+requests `/auth/callback`; adding that URL under Redirect URLs is recommended. If
+Supabase falls back to the Site URL root, the app also handles the authorization
+code there. Links must be opened in the browser where they were requested. Configure custom SMTP for delivery beyond project-team test
 addresses. Google OAuth and Google Business Profile are not required.
 
 ## 5. Existing data and cutover
@@ -120,7 +123,7 @@ For a new business with no existing data, no copy is needed.
 
 1. Open `/healthz`; `authenticationConfigured` checks configuration format only,
    not connectivity or email delivery.
-2. Create an account/sign in with an email code. `/app` should require sign-in.
+2. Create an account/sign in by opening the email link in the same browser. `/app` should require sign-in.
 3. Save a business and upload a proof card. Confirm rows in
    `public.proovpulse_records` and JPEG objects under `production/images/` in R2.
 4. Open the card and portfolio while signed out. In browser Network, `/media` must

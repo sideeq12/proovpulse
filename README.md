@@ -28,8 +28,8 @@ The `/*` function serves pages, APIs, auth, photos, and PWA assets. The publish 
 Create a Supabase project and open its Authentication settings:
 
 1. Enable the Email provider and allow new-user signup.
-2. In **Email Templates**, update **Magic Link** and **Confirm Signup** to include the numeric `{{ .Token }}` code. Use [supabase/email-code.html](supabase/email-code.html) as the template. This app uses email codes, not confirmation-link callbacks.
-3. Set the Supabase Site URL to your actual Netlify URL or custom domain.
+2. Keep the default **Magic Link** and **Confirm Signup** email templates containing `{{ .ConfirmationURL }}`. The app uses email verification links and a PKCE callback. Open links in the same browser where sign-in was requested.
+3. Set Supabase Site URL to your app origin. Add `<origin>/auth/callback` to Redirect URLs; the Site URL root is also supported as a callback fallback.
 4. Configure **custom SMTP** for email delivery to real users. Supabase's default sender is restricted to project-team addresses and is for testing. See [Supabase SMTP documentation](https://supabase.com/docs/guides/auth/auth-smtp).
 5. Copy the project URL and **publishable** key (a legacy `anon` key is also supported). Auth uses this key; the new Postgres storage separately requires a server-only service-role key.
 
@@ -60,7 +60,7 @@ Until that explicit switch, Netlify Blobs remains the compatibility backend. Pro
 ### 4. Verify after deployment
 
 1. Open `/healthz`. `authenticationConfigured` should be `true` after setting the environment variables.
-2. Create an owner account with an email code. Check delivery with an address outside your Supabase project team after SMTP is configured.
+2. Create an owner account with an email sign-in link. Check delivery with an address outside your Supabase project team after SMTP is configured.
 3. Save a business name; the Google review link is optional.
 4. Publish a job with real before-and-after photos and send its link to a second browser while signed out.
 5. Confirm customer viewing/feedback works anonymously, while `/app` and owner APIs require sign-in.
@@ -93,16 +93,16 @@ cp .env.example .env
 npm run dev:netlify
 ```
 
-The command builds the static fallback, then invokes `npx netlify-cli dev` on port 8888; it may download the CLI on first use. The static-framework configuration ensures the local fake-account server is not started by Netlify Dev. Netlify Dev loads `.env` and emulates local Blobs. The production SMTP/email-code setup is still required, or use your own local Supabase instance.
+The command builds the static fallback, then invokes `npx netlify-cli dev` on port 8888; it may download the CLI on first use. The static-framework configuration ensures the local fake-account server is not started by Netlify Dev. Netlify Dev loads `.env` and emulates local Blobs. The production SMTP/email-link setup is still required, or use your own local Supabase instance.
 
-Tests use isolated in-memory provider/storage fixtures. They cover email-code verification, refresh and logout, cookie protection, forged-identity rejection, account isolation, anonymous customer access, portfolio updates, create-only ownership claims, and image-free metadata responses. Real SMTP delivery, real provider credentials, and a live Netlify deployment cannot be verified without your configured accounts.
+Tests use isolated in-memory provider/storage fixtures. They cover PKCE email-link callbacks, legacy code verification, refresh and logout, cookie protection, forged-identity rejection, account isolation, anonymous customer access, portfolio updates, create-only ownership claims, and image-free metadata responses. Real SMTP delivery, real provider credentials, and a live Netlify deployment cannot be verified without your configured accounts.
 
 ## Application routes
 
 | Route | Access |
 | --- | --- |
 | `/` | Public signup landing; signed-in owners go to `/app` |
-| `/auth/sign-in`, `/auth/email`, `/auth/verify` | Email-code signup/login |
+| `/auth/sign-in`, `/auth/email`, `/auth/callback` | Email-link signup/login |
 | `/auth/sign-out` | POST logout; GET shows confirmation |
 | `/app` and owner APIs | Verified Supabase session required |
 | `/p/<id>` | Customer job page, no account required |

@@ -67,7 +67,7 @@ test('email-code sign-in validates origin and code before issuing protected sess
   assert.equal(verified.status, 303); assert.equal(verified.headers.get('Location'), '/app');
   const cookies = verified.headers.getSetCookie();assert.equal(cookies.length, 2);
   for (const cookie of cookies) { assert.match(cookie, /HttpOnly/);assert.match(cookie, /SameSite=Lax/);assert.match(cookie, /Secure/);assert.match(cookie, /Path=\//); }
-  assert.deepEqual(calls.find(([type]) => type === 'send')[1], { email: 'owner@example.test', options: { shouldCreateUser: true } });
+  assert.deepEqual(calls.find(([type]) => type === 'send')[1], { email: 'owner@example.test', options: { shouldCreateUser: true, emailRedirectTo: 'https://example.test/auth/callback' } });
   const user = await (await call('/api/session', { cookie: sessionCookie })).json();assert.equal(user.user.email, 'owner@example.test');
 });
 

@@ -2,12 +2,14 @@ import { createClient } from '@supabase/supabase-js';
 
 const escape = value => String(value || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pageHeaders = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "frame-ancestors 'none'", 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' };
-export function authPage({ email = '', code = false, error = '', configured = true, signOut = false } = {}) {
+export function authPage({ email = '', code = false, linkSent = false, error = '', configured = true, signOut = false } = {}) {
   const content = !configured
     ? '<h1>Sign-in is being set up.</h1><p>The site owner needs to configure Supabase email authentication before accounts can be created.</p><a href="/">Back to Proovpulse</a>'
     : signOut
-      ? '<h1>Sign out?</h1><p>You can sign in again with an email code whenever you need your business.</p><form method="post" action="/auth/sign-out"><button>Sign out</button></form><a href="/app">Keep working</a>'
-      : '<span class="eyebrow">YOUR WORK. YOUR ACCOUNT.</span><h1>' + (code ? 'Check your inbox.' : 'Welcome to Proovpulse.') + '</h1><p>' + (code ? 'Enter the code sent to <strong>' + escape(email) + '</strong>.' : 'Create an account or sign in with a code sent to your email. No password to remember.') + '</p>' + (error ? '<p class="error" role="alert">' + escape(error) + '</p>' : '') + '<form method="post" action="' + (code ? '/auth/verify' : '/auth/email') + '">' + (code ? '<input type="hidden" name="email" value="' + escape(email) + '"><label for="token">Email code</label><input id="token" name="token" type="text" inputmode="numeric" pattern="[0-9]{6,10}" minlength="6" maxlength="10" autocomplete="one-time-code" required autofocus placeholder="Code from your email"><button>Verify & continue</button><button class="secondary" type="submit" formaction="/auth/email" formnovalidate>Send a new code</button>' : '<label for="email">Email address</label><input id="email" name="email" type="email" maxlength="254" required autocomplete="email" value="' + escape(email) + '" placeholder="you@yourbusiness.com"><button>Send me a sign-in code</button>') + '</form><p class="fine">Free beta · Your customers don’t need an account.</p><a href="/">Back to Proovpulse</a>';
+      ? '<h1>Sign out?</h1><p>You can sign in again with an email link whenever you need your business.</p><form method="post" action="/auth/sign-out"><button>Sign out</button></form><a href="/app">Keep working</a>'
+      : linkSent
+        ? '<span class="eyebrow">YOUR WORK. YOUR ACCOUNT.</span><h1>Check your inbox.</h1><p>We sent a sign-in link to <strong>' + escape(email) + '</strong>. Click the link to open your business.</p><p>Open it in the same browser where you requested it. Check your spam folder if needed.</p><form method="post" action="/auth/email"><input type="hidden" name="email" value="' + escape(email) + '"><button>Resend sign-in link</button></form><p class="fine">Your customers don’t need an account.</p><a href="/auth/sign-in">Use another email</a>'
+        : '<span class="eyebrow">YOUR WORK. YOUR ACCOUNT.</span><h1>' + (code ? 'Check your inbox.' : 'Welcome to Proovpulse.') + '</h1><p>' + (code ? 'Enter the code sent to <strong>' + escape(email) + '</strong>.' : 'Create an account or sign in with a secure link sent to your email. No password to remember.') + '</p>' + (error ? '<p class="error" role="alert">' + escape(error) + '</p>' : '') + '<form method="post" action="' + (code ? '/auth/verify' : '/auth/email') + '">' + (code ? '<input type="hidden" name="email" value="' + escape(email) + '"><label for="token">Email code</label><input id="token" name="token" type="text" inputmode="numeric" pattern="[0-9]{6,10}" minlength="6" maxlength="10" autocomplete="one-time-code" required autofocus placeholder="Code from your email"><button>Verify & continue</button><button class="secondary" type="submit" formaction="/auth/email" formnovalidate>Send a new code</button>' : '<label for="email">Email address</label><input id="email" name="email" type="email" maxlength="254" required autocomplete="email" value="' + escape(email) + '" placeholder="you@yourbusiness.com"><button>Send me a sign-in link</button>') + '</form><p class="fine">Free beta · Your customers don’t need an account.</p><a href="/">Back to Proovpulse</a>';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e85231"><title>Sign in · Proovpulse</title><link rel="icon" href="/icon.svg"><style>*{box-sizing:border-box}body{font:16px/1.7 system-ui,sans-serif;background:#f6f6f8;color:#252630;margin:0;padding:35px 20px}main{max-width:480px;margin:7vh auto;background:white;border:1px solid #e1e1e9;border-radius:16px;padding:32px}.brand{font-size:23px;letter-spacing:-1px;font-weight:750;display:flex;align-items:center;gap:9px;margin-bottom:35px}.brand img{height:33px;width:33px}.eyebrow{font-size:10px;letter-spacing:1.5px;color:#d14a2c;font-weight:700}h1{font-size:31px;letter-spacing:-1.3px;line-height:1.2;margin:13px 0}p{color:#777985;font-size:15px}strong{overflow-wrap:anywhere}label{display:block;font-size:14px;font-weight:600;margin-top:22px}input{font:inherit;width:100%;border:1px solid #dddde5;border-radius:8px;padding:12px;margin-top:7px}button{font:600 14px system-ui;border:0;border-radius:8px;padding:14px;background:#e85231;color:white;width:100%;margin-top:20px;cursor:pointer}.secondary{background:#f3f3f7;color:#5c5d68;margin-top:10px}.fine{font-size:12px;margin:22px 0}a{font-size:13px;color:#a84630}.error{background:#fff2eb;color:#a6402e;border:1px solid #f0d0c4;border-radius:8px;padding:12px}input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #e85231;outline-offset:3px}</style></head><body><main><div class="brand"><img src="/icon.svg" alt="">Proovpulse</div>' + content + '</main></body></html>';
 }
 
@@ -45,6 +47,50 @@ export function authConfiguration(env) {
   return { url, key };
 }
 function provider(config, factory) { return factory(config.url, config.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }); }
+
+// The SDK keeps PKCE verifiers in request-local storage. Only verifier entries
+// cross requests in a short-lived HttpOnly cookie; sessions never enter it.
+function pkceProvider(request, config, factory) {
+  const name = new URL(request.url).protocol === 'https:' ? '__Host-pp_pkce' : 'pp_pkce';
+  const raw = requestCookies(request)[name];
+  let initial = {};
+  try { if (raw && raw.length <= 4096) initial = JSON.parse(raw); } catch {}
+  const validKey = key => /^pp-email(?:-flow-[a-zA-Z0-9_-]{8,64}|-flows)?-code-verifier$/.test(key);
+  const entries = new Map(Object.entries(initial && typeof initial === 'object' && !Array.isArray(initial) ? initial : {}).filter(([key, value]) => validKey(key) && typeof value === 'string' && value.length <= 1024).slice(0, 10));
+  const storage = {
+    getItem: key => entries.get(key) ?? null,
+    setItem: (key, value) => { entries.set(key, value); },
+    removeItem: key => { entries.delete(key); },
+  };
+  const client = factory(config.url, config.key, { auth: { flowType: 'pkce', storageKey: 'pp-email', storage, persistSession: true, autoRefreshToken: false, detectSessionInUrl: false } });
+  return {
+    client,
+    hasVerifier: () => [...entries.keys()].some(key => validKey(key) && !key.endsWith('-flows-code-verifier')),
+    cookie: (clear = false) => {
+      const values = Object.fromEntries([...entries].filter(([key]) => validKey(key)));
+      const empty = !Object.keys(values).some(key => !key.endsWith('-flows-code-verifier'));
+      const encoded = clear || empty ? '' : encodeURIComponent(JSON.stringify(values));
+      if (encoded.length > 3800) throw new Error('Too many pending sign-in attempts');
+      return name + '=' + encoded + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + (clear || empty ? '0' : '900') + (new URL(request.url).protocol === 'https:' ? '; Secure' : '');
+    },
+  };
+}
+
+async function emailLinkCallback(request, config, factory) {
+  const url = new URL(request.url), code = url.searchParams.get('code'), flowId = url.searchParams.get('sb_flow_id');
+  const fail = message => new Response(authPage({ error: message }), { status: 400, headers: pageHeaders });
+  if (!config) return new Response(authPage({ configured: false }), { status: 503, headers: pageHeaders });
+  if (url.searchParams.has('error') || !code || !/^[a-zA-Z0-9_-]{1,2048}$/.test(code)) return fail('This sign-in link is invalid or has expired. Request a new link below.');
+  const pkce = pkceProvider(request, config, factory);
+  if (!pkce.hasVerifier()) return fail('Open this link in the same browser where you requested it, or request a new link below in this browser.');
+  if (flowId && !/^[a-zA-Z0-9_-]{8,64}$/.test(flowId)) return fail('This sign-in link is invalid. Request a new link below.');
+  const { data, error } = await pkce.client.auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined);
+  if (error || !data.session?.access_token || !data.session?.refresh_token) return withSessionCookies(fail('This sign-in link is invalid or has expired. Request a new link below.'), [pkce.cookie()]);
+  const checked = await pkce.client.auth.getUser(data.session.access_token);
+  if (checked.error || !userIdentity(checked.data.user)) return withSessionCookies(fail('We couldn’t verify your account. Request a new sign-in link below.'), [pkce.cookie(true)]);
+  return withSessionCookies(redirect('/app'), [...sessionCookies(request, data.session), pkce.cookie(true)]);
+}
+
 function userIdentity(user) { return user?.id && user?.email ? { id: 'supabase:' + user.id, email: user.email, name: user.user_metadata?.full_name || user.email } : null; }
 
 export async function ownerSession(request, env, factory = createClient) {
@@ -71,9 +117,16 @@ export async function ownerSession(request, env, factory = createClient) {
 }
 
 export async function authenticationRoute(request, env, factory = createClient) {
-  const path = new URL(request.url).pathname;
-  if (!path.startsWith('/auth/')) return null;
+  const url = new URL(request.url), path = url.pathname;
+  const rootCallback = path === '/' && (url.searchParams.has('code') || url.searchParams.has('error'));
+  if (!path.startsWith('/auth/') && !rootCallback) return null;
   const config = authConfiguration(env);
+  // Supabase falls back to Site URL when a redirect path is not allowlisted.
+  // Supporting the root callback keeps default email templates working too.
+  if (path === '/auth/callback' || rootCallback) {
+    if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
+    return emailLinkCallback(request, config, factory);
+  }
   if (request.method === 'GET' && path === '/auth/sign-in') return new Response(authPage({ configured: !!config }), { status: config ? 200 : 503, headers: pageHeaders });
   if (request.method === 'GET' && path === '/auth/sign-out') return new Response(authPage({ signOut: true }), { headers: pageHeaders });
   if (!['/auth/email', '/auth/verify', '/auth/sign-out'].includes(path)) return new Response('Not found', { status: 404 });
@@ -93,14 +146,15 @@ export async function authenticationRoute(request, env, factory = createClient) 
   if (raw.length > 4096) return new Response('Request too large', { status: 413 });
   const form = new URLSearchParams(raw), email = (form.get('email') || '').trim().toLowerCase();
   if (!validEmail(email)) return new Response(authPage({ error: 'Enter a valid email address.' }), { status: 400, headers: pageHeaders });
-  const client = provider(config, factory);
   if (path === '/auth/email') {
-    const { error } = await client.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-    return new Response(authPage({ email, code: !error, error: error ? (error.status === 429 ? 'Please wait a moment before requesting another code.' : 'We couldn’t send a code. Please try again or contact the site owner.') : '' }), { status: error ? (error.status === 429 ? 429 : 400) : 200, headers: pageHeaders });
+    const pkce = pkceProvider(request, config, factory);
+    const { error } = await pkce.client.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: url.origin + '/auth/callback' } });
+    const response = new Response(authPage({ email, linkSent: !error, error: error ? (error.status === 429 ? 'Please wait a moment before requesting another link.' : 'We couldn’t send a sign-in link. Please try again or contact the site owner.') : '' }), { status: error ? (error.status === 429 ? 429 : 400) : 200, headers: pageHeaders });
+    return error ? response : withSessionCookies(response, [pkce.cookie()]);
   }
   const token = (form.get('token') || '').trim();
   if (!/^[0-9]{6,10}$/.test(token)) return new Response(authPage({ email, code: true, error: 'Enter the code from your email.' }), { status: 400, headers: pageHeaders });
-  const { data, error } = await client.auth.verifyOtp({ email, token, type: 'email' });
+  const { data, error } = await provider(config, factory).auth.verifyOtp({ email, token, type: 'email' });
   if (error || !data.session?.access_token || !data.session?.refresh_token || !userIdentity(data.user || data.session?.user)) return new Response(authPage({ email, code: true, error: 'That code is invalid or has expired. Try again or request a new one.' }), { status: 400, headers: pageHeaders });
   return withSessionCookies(redirect('/app'), sessionCookies(request, data.session));
 }
