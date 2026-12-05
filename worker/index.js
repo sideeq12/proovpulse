@@ -1,6 +1,6 @@
 import { requestOwner, accountWorkspace, bindAccountWorkspace, importLegacyWorkspace, publicLanding } from './auth.js';
 import { galleryRoutes, ownerGallery, saveGalleryItem } from './gallery.js';
-import { html, client, customerReviewContent } from './ui.js';
+import { html, client, customerReviewScript } from './ui.js';
 import { icons } from './icons.js';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const safe=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,7 +14,7 @@ export default {async fetch(req,env){try{
  if(p==='/api/session'&&req.method!=='GET')return json({error:'Method not allowed'},405);
  if(p==='/api/session')return owner?json({user:{name:owner.name,email:owner.email},localPreview:env.LOCAL_PREVIEW===true}):json({error:'Sign in to manage your business.',signInUrl:'/auth/sign-in'},401);
  const galleryResponse=await galleryRoutes(req,env);if(galleryResponse)return galleryResponse;
- if(p==='/app.js')return new Response('const customerReviewContent = '+customerReviewContent.toString()+';\n'+client,{headers:{'Content-Type':'text/javascript'}});
+ if(p==='/app.js')return new Response(customerReviewScript+'\n'+client,{headers:{'Content-Type':'text/javascript'}});
  if(/^\/icon-(192|512)\.png$/.test(p))return new Response(Uint8Array.from(atob(icons[p.match(/(192|512)/)[1]]),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/png','Cache-Control':'public, max-age=86400'}});
  if(p==='/icon.svg')return new Response(svg,{headers:{'Content-Type':'image/svg+xml'}});
  if(p==='/manifest.webmanifest')return json({name:'Proovpulse — Your work speaks.',short_name:'Proovpulse',start_url:'/',display:'standalone',background_color:'#f5f7f4',theme_color:'#e85231',icons:[{src:'/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},{src:'/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]});

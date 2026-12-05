@@ -68,8 +68,8 @@ window.addEventListener('pageshow',event=>{if(event.persisted&&location.pathname
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 `;
 
-export function customerReviewContent(card) {
+export const customerReviewScript=String.raw`function customerReviewContent(card) {
  const escape = value => String(value || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const hasReview = !!card.reviewUrl;
  return '<section class="customer-body"><h2>Thanks for trusting us with your project.</h2><p>' + (hasReview ? 'Your honest review helps other customers know what to expect. We’d love to hear about your experience.' : 'Here’s the difference we made. Have a question or want to share how it went? Send us a private note.') + '</p>' + (hasReview ? '<a id="google-review" class="btn" style="background:' + escape(card.color) + '" target="_blank" rel="noopener" href="' + escape(card.reviewUrl) + '">Leave a Google review</a>' : '') + '<button id="private-feedback" class="btn' + (hasReview ? ' secondary' : '') + '">Send private feedback</button>' + (hasReview ? '<p class="hint" style="font-size:12px;margin-bottom:0">All feedback is welcome. A Google account is required to post a Google review.</p>' : '') + '</section>';
-}
+}`;

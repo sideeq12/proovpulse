@@ -22,7 +22,8 @@ test('cards without Google links support feedback and reject review-click events
 });
 
 test('customer page offers Google reviews only when a link exists',async()=>{
- const {customerReviewContent}=await import('../worker/ui.js');
+ const {customerReviewScript}=await import('../worker/ui.js');
+ const customerReviewContent=vm.runInNewContext(customerReviewScript+';customerReviewContent');
  const noLink=customerReviewContent({color:'#e85231',reviewUrl:''});
  assert.ok(noLink.includes('id="private-feedback"'));assert.ok(!noLink.includes('id="google-review"'));assert.ok(!noLink.includes('Google account'));
  const linked=customerReviewContent({color:'#e85231',reviewUrl:'https://g.page/r/test/review'});

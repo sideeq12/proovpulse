@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {setImmediate} from 'node:timers/promises';
-import {client,customerReviewContent} from '../worker/ui.js';
+import {client,customerReviewScript} from '../worker/ui.js';
 
 const card={id:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',title:'Completed job',business:'Test business',date:'2026-12-04T00:00:00Z',before:'/before.jpg',after:'/after.jpg',color:'#e85231',reviewUrl:''};
-async function render({readBlocked=false,writeBlocked=false,trackingFails=false,status=200}={}){
+async function render({readBlocked=false,writeBlocked=false,trackingFails=false,status=200,script=customerReviewScript+'\n'+client}={}){
   const app={innerHTML:''},node={style:{}},requests=[];
   const context=vm.createContext({
     document:{querySelector:s=>s==='#app'?app:s==='#google-review'?null:node,querySelectorAll:()=>[],addEventListener(){}},
@@ -15,7 +15,7 @@ async function render({readBlocked=false,writeBlocked=false,trackingFails=false,
     setTimeout,clearTimeout,URL,console,
     fetch:async(path,options)=>{requests.push({path,method:options?.method||'GET'});if(path.endsWith('/view')){if(trackingFails)throw new Error('Tracking unavailable');return Response.json({ok:true});}return Response.json(status===200?card:{error:'Request failed'},{status});},
   });
-  vm.runInContext('const customerReviewContent='+customerReviewContent.toString()+';\n'+client,context);
+  vm.runInContext(script,context);
   await setImmediate();await setImmediate();
   return {html:app.innerHTML,requests};
 }
@@ -35,4 +35,24 @@ test('optional view tracking failures never replace a valid proof page',async()=
 test('public proof distinguishes missing records from temporary loading failures',async()=>{
   assert.match((await render({status:404})).html,/That card isn’t available/);
   const failed=await render({status:503});assert.match(failed.html,/We couldn’t open this proof/);assert.doesNotMatch(failed.html,/That card isn’t available/);
+});
+
+test('production bundle serves a self-contained customer renderer with function-name helpers enabled',async()=>{
+  const {build}=await import('esbuild');
+  const fs=await import('node:fs/promises');
+  const os=await import('node:os');
+  const path=await import('node:path');
+  const {pathToFileURL}=await import('node:url');
+  const directory=await fs.mkdtemp(path.join(os.tmpdir(),'proovpulse-client-bundle-'));
+  try{
+    const entry=path.join(directory,'worker.mjs');
+    await build({entryPoints:['worker/index.js'],bundle:true,keepNames:true,platform:'browser',format:'esm',target:'es2022',outfile:entry,logLevel:'silent'});
+    const {default:worker}=await import(pathToFileURL(entry).href);
+    const response=await worker.fetch(new Request('https://example.test/app.js'),{});
+    const script=await response.text();
+    assert.doesNotMatch(script,/__name\(/);
+    const result=await render({script,readBlocked:true,writeBlocked:true});
+    assert.match(result.html,/customer-head/);assert.match(result.html,/Send private feedback/);
+    assert.doesNotMatch(result.html,/couldn’t open|isn’t available/);
+  }finally{await fs.rm(directory,{recursive:true,force:true});}
 });
