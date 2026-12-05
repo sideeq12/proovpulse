@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "proovpulse",
+  "main": "cloudflare/index.mjs",
+  "compatibility_date": "2026-12-04",
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+  "send_metrics": false,
+  "vars": {
+    "PROOVPULSE_DATA_NAMESPACE": "production"
+  },
+  "env": {
+    "staging": {
+      "name": "proovpulse-staging",
+      "vars": {
+        "PROOVPULSE_DATA_NAMESPACE": "staging"
+      }
+    }
+  }
+}

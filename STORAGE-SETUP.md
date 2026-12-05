@@ -1,4 +1,6 @@
-# Activate Supabase Postgres + Cloudflare R2
+# Migrate existing Netlify data to Supabase Postgres + Cloudflare R2
+
+**For the current Cloudflare Workers server, start with [CLOUDFLARE-DEPLOY.md](CLOUDFLARE-DEPLOY.md).** This guide describes the older Netlify adapter and the data migration; add runtime credentials to the Worker when using Cloudflare hosting.
 
 Netlify continues to run the website and backend. Supabase Auth is unchanged.
 Business profiles, account/workspace mappings, proof-card metadata, gallery settings,

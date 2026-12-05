@@ -2,9 +2,11 @@
 
 A mobile-first PWA for before-and-after job cards, customer feedback, business portfolios, and automatically updated website galleries.
 
-**This repository supports Netlify Functions + Supabase Auth + Supabase Postgres + Cloudflare R2.** Follow [STORAGE-SETUP.md](STORAGE-SETUP.md) to configure and activate the new storage. Existing deployments keep Netlify Blobs until an explicit migration and backend switch. Google Business Profile approval is not required.
+**The current target is Cloudflare Workers + Supabase Auth + Supabase Postgres + Cloudflare R2.** Follow [CLOUDFLARE-DEPLOY.md](CLOUDFLARE-DEPLOY.md) for deployment and runtime secrets. The Worker serves the whole app on one origin. Google Business Profile approval is not required.
 
-## Deploy on Netlify
+The older Netlify adapter is retained for existing deployments and data migration; its instructions follow below. Existing Netlify data is not moved automatically.
+
+## Existing Netlify deployments
 
 Connect this Git repository to Netlify. If your current remote is the earlier Sites repository, first push the project to a GitHub/GitLab/Bitbucket repository you control and can connect to Netlify. Do not replace or expose repository credentials.
 
@@ -12,7 +14,7 @@ Connect this Git repository to Netlify. If your current remote is the earlier Si
 | --- | --- |
 | Repository/project root | This folder, containing `package.json` and `netlify.toml` |
 | Base directory | Leave blank when connecting this repository |
-| Build command | `npm run build` |
+| Build command | `npm run build:netlify` |
 | Publish directory | `dist` (no leading `/`) |
 | Functions directory | `netlify/functions` |
 | Node version | `22` |

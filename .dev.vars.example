@@ -1,0 +1,10 @@
+# Copy to .dev.vars for local Workers development; keep real values out of Git.
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+SUPABASE_SERVICE_ROLE_KEY=your-server-only-service-role-key
+R2_ACCOUNT_ID=your-32-character-cloudflare-account-id
+R2_ACCESS_KEY_ID=your-r2-s3-access-key-id
+R2_SECRET_ACCESS_KEY=your-r2-s3-secret-access-key
+R2_BUCKET=proovpulse-photos
+# Use separate local records/photo paths, never the production namespace.
+PROOVPULSE_DATA_NAMESPACE=local
