@@ -133,6 +133,6 @@ The one-time earlier-workspace import is only usable after its source records ha
 
 ## Current scope
 
-Includes job cards, branded image downloads, SMS/WhatsApp compose links, optional Google review links, private feedback, portfolios, and website embeds. Click counts do not prove that a Google review was posted. The PWA requires a connection for account access and cloud data.
+Includes job cards with up to 10 photos total (at least one Before and one After), a selected comparison pair, tagged swipe galleries with full-size viewing, branded image downloads, SMS/WhatsApp compose links, optional Google review links, private feedback, portfolios, and website embeds. Click counts do not prove that a Google review was posted. The PWA requires a connection for account access and cloud data.
 
 Stripe billing, automated message delivery, Google review importing, and Google Business Profile OAuth are not included. Add production monitoring, quotas, and stronger public-endpoint abuse controls before a broad commercial launch.

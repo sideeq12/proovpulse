@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
+    "linkedom": "^0.18.12",
     "wrangler": "^4.171.0"
   },
   "engines": {

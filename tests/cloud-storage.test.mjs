@@ -115,3 +115,11 @@ test('maintenance freezes application writes before storage access while leaving
   assert.equal(response.status,503);assert.equal(response.headers.get('Retry-After'),'120');
   assert.equal((await handler(new Request('https://app.example/'))).status,200);
 });
+
+test('R2 accepts per-photo UUID keys for multi-photo jobs',async()=>{
+  const {AwsClient}=await import('aws4fetch');
+  const photos=r2Photos(new AwsClient({service:'s3',region:'auto',accessKeyId:'test-access',secretAccessKey:'test-secret'}),'photos','production','https://example.r2.cloudflarestorage.com');
+  const photoId=crypto.randomUUID(),photoKey='images/'+id+'/'+photoId;
+  const url=new URL((await(await photos.get(photoKey)).json()).redirectUrl);
+  assert.equal(url.pathname,'/photos/production/'+photoKey);
+});

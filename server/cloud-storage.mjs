@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import { createClient } from '@supabase/supabase-js';
 import { AwsClient } from 'aws4fetch';
 
-const imageKey = key => /^images\/[a-f0-9-]{36}\/(before|after)$/.test(key);
+const imageKey = key => /^images\/[a-f0-9-]{36}\/(before|after|[a-f0-9-]{36})$/.test(key);
 const check = result => { if (result.error) throw new Error('Database operation failed', { cause: result.error }); return result.data; };
 export function storageNamespace(context = {}, env = {}) {
   const deployContext = context.deploy?.context || env.CONTEXT || 'production';
