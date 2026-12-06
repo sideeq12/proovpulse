@@ -129,3 +129,22 @@ test('authentication-provider outages fail closed without erasing a recoverable 
   const result = await handler(new Request('https://example.test/api/workspace', { headers: { Cookie: sessionCookie } }));
   assert.equal(result.status, 503);assert.equal(result.headers.get('Set-Cookie'), null);assert.equal(store.records.size, 0);assert.ok(!JSON.stringify(logs).includes('valid-access'));
 });
+
+test('retired Netlify sign-in routes redirect to Workers before sending any email',async()=>{
+  let calls=0;
+  const handler=createNetlifyHandler({createSupabaseClient:()=>{calls++;throw new Error('Provider must not be called');},bucketFactory:()=>{throw new Error('Storage must not be used');}});
+  for(const [path,method,body] of [['/auth/sign-in','GET'],['/auth/email','POST','email=owner%40example.test'],['/?code=secret','GET'],['/auth/callback?code=secret','GET']]){
+    const response=await handler(new Request('https://proovpulse.netlify.app'+path,{method,...(body?{body}:{})}));
+    assert.equal(response.status,303);assert.equal(response.headers.get('Location'),'https://proovpulse.fastbraeen.workers.dev/auth/sign-in');assert.equal(response.headers.get('Set-Cookie'),null);
+  }
+  assert.equal(calls,0);
+  const publicLink=await handler(new Request('https://proovpulse.netlify.app/p/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'));
+  assert.equal(publicLink.status,308);assert.equal(publicLink.headers.get('Location'),'https://proovpulse.fastbraeen.workers.dev/p/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+});
+
+test('an expired access cookie is refreshed when returning to a completed email callback',async()=>{
+  const {call}=fixture();
+  const response=await call('/auth/callback?code=old-completed-code',{cookie:'__Host-pp_access=expired; __Host-pp_refresh=valid-refresh'});
+  assert.equal(response.status,303);assert.equal(response.headers.get('Location'),'/app');
+  assert.ok(response.headers.getSetCookie().some(cookie=>cookie.includes('rotated-refresh')));
+});

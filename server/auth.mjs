@@ -82,7 +82,12 @@ async function emailLinkCallback(request, config, factory) {
   if (!config) return new Response(authPage({ configured: false }), { status: 503, headers: pageHeaders });
   if (url.searchParams.has('error') || !code || !/^[a-zA-Z0-9_-]{1,2048}$/.test(code)) return fail('This sign-in link is invalid or has expired. Request a new link below.');
   const pkce = pkceProvider(request, config, factory);
-  if (!pkce.hasVerifier()) return fail('Open this link in the same browser where you requested it, or request a new link below in this browser.');
+  if (!pkce.hasVerifier()) {
+    // Reopening a completed callback must not lock out an existing session.
+    const session = await ownerSession(request, { SUPABASE_URL: config.url, SUPABASE_PUBLISHABLE_KEY: config.key }, factory);
+    if (session.owner) return withSessionCookies(redirect('/app'), session.cookies);
+    return withSessionCookies(fail('This sign-in request has expired or its browser cookie is missing. Request a new link below on this page, then open the newest email in the same browser.'), session.cookies);
+  }
   if (flowId && !/^[a-zA-Z0-9_-]{8,64}$/.test(flowId)) return fail('This sign-in link is invalid. Request a new link below.');
   const { data, error } = await pkce.client.auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined);
   if (error || !data.session?.access_token || !data.session?.refresh_token) return withSessionCookies(fail('This sign-in link is invalid or has expired. Request a new link below.'), [pkce.cookie()]);
@@ -127,7 +132,10 @@ export async function authenticationRoute(request, env, factory = createClient) 
     if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
     return emailLinkCallback(request, config, factory);
   }
-  if (request.method === 'GET' && path === '/auth/sign-in') return new Response(authPage({ configured: !!config }), { status: config ? 200 : 503, headers: pageHeaders });
+  if (request.method === 'GET' && path === '/auth/sign-in') {
+    const session = config ? await ownerSession(request, env, factory) : { owner: null, cookies: [] };
+    return withSessionCookies(session.owner ? redirect('/app') : new Response(authPage({ configured: !!config }), { status: config ? 200 : 503, headers: pageHeaders }), session.cookies);
+  }
   if (request.method === 'GET' && path === '/auth/sign-out') return new Response(authPage({ signOut: true }), { headers: pageHeaders });
   if (!['/auth/email', '/auth/verify', '/auth/sign-out'].includes(path)) return new Response('Not found', { status: 404 });
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });

@@ -70,3 +70,13 @@ test('email link requests retain CSRF protection and provider errors do not clai
   f.setFailSend();const failed=await f.start();assert.equal(failed.status,429);assert.match(await failed.text(),/wait a moment/);assert.ok(!failed.headers.has('Set-Cookie'));
   const error=await f.call('/auth/callback?error=access_denied&error_description=secret');assert.equal(error.status,400);assert.doesNotMatch(await error.text(),/error_description|secret/);
 });
+
+test('completed callback pages and sign-in forms reuse a valid owner session without needing the old PKCE cookie',async()=>{
+  const f=fixture(),sent=await f.start(),verified=await f.call(f.callback(),{cookie:f.cookie(sent)});
+  const cookie=verified.headers.getSetCookie().filter(c=>!c.startsWith('__Host-pp_pkce')).map(c=>c.split(';')[0]).join('; ');
+  const tokenExchanges=f.calls.filter(c=>c.path.endsWith('/token')).length;
+  for(const path of [f.callback(),'/auth/sign-in']){
+    const response=await f.call(path,{cookie});assert.equal(response.status,303);assert.equal(response.headers.get('Location'),'/app');
+  }
+  assert.equal(f.calls.filter(c=>c.path.endsWith('/token')).length,tokenExchanges);
+});

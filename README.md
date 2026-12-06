@@ -4,7 +4,7 @@ A mobile-first PWA for before-and-after job cards, customer feedback, business p
 
 **The current target is Cloudflare Workers + Supabase Auth + Supabase Postgres + Cloudflare R2.** Follow [CLOUDFLARE-DEPLOY.md](CLOUDFLARE-DEPLOY.md) for deployment and runtime secrets. The Worker serves the whole app on one origin. Google Business Profile approval is not required.
 
-The older Netlify adapter is retained for existing deployments and data migration; its instructions follow below. Existing Netlify data is not moved automatically.
+The older Netlify adapter is retained for existing deployments and data migration; its instructions follow below. Existing Netlify data is not moved automatically. The retired `proovpulse.netlify.app` production address redirects to the Workers app before starting authentication, so sign-in cookies stay on one host.
 
 ## Existing Netlify deployments
 
