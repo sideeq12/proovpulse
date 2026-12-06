@@ -140,7 +140,7 @@ test('portfolio search, location filters, and sorting cover all public projects 
 
 test('standalone portfolios and embedded sections have distinct layouts and safe appearance options',async()=>{
  const id=crypto.randomUUID();const embedded=await(await worker.fetch(new Request('https://test.local/embed/'+id+'?theme=dark&heading=false'),{BUCKET})).text();
- assert.ok(embedded.includes('class="embedded"'));assert.ok(embedded.includes('data-theme="dark"'));assert.ok(embedded.includes('data-heading="false"'));assert.ok(embedded.includes('id="search"'));assert.ok(embedded.includes('id="dialog"'));
+ assert.ok(embedded.includes('class="embedded"'));assert.ok(embedded.includes('data-theme="dark"'));assert.ok(embedded.includes('data-heading="false"'));assert.ok(embedded.includes('id="photo-track"'));assert.ok(!embedded.includes('id="search"'));assert.ok(!embedded.includes('id="dialog"'));
  const page=await(await worker.fetch(new Request('https://test.local/g/'+id),{BUCKET})).text();assert.ok(page.includes('id="featured"'));assert.ok(page.includes('Let’s make your project next.'));assert.ok(page.includes('Share portfolio'));
  const invalid=await(await worker.fetch(new Request('https://test.local/embed/'+id+'?theme=%22%3E%3Cscript%3E'),{BUCKET})).text();assert.ok(invalid.includes('data-theme="light"'));assert.ok(!invalid.includes('data-theme=""><script>'));
 });

@@ -120,7 +120,7 @@ Open **Website** to enable a gallery, choose jobs, and copy a portfolio link or 
 - Set your service area, introduction, heading, brand color, and contact-button text in Website settings.
 - New visits fetch current selected work; open galleries refresh every 60 seconds.
 - Existing cards are excluded until selected. Future jobs can be included automatically, with a per-job override.
-- Embed snippets support `data-theme="light"` or `"dark"` and `data-heading="false"` to hide the business heading inside an existing website section.
+- Website embeds are images-only horizontal carousels with Before/After tags, swipe/arrow navigation, automatic pagination, and a link from each job to its full photo collection. Business headings, descriptions, and filters belong to the standalone portfolio. `data-theme="light"` or `"dark"` is supported; old heading attributes are ignored.
 - Scripts insert an isolated, responsive iframe. React/Next.js and iframe fallback snippets also work without client script initialization.
 - WordPress roles/plans must permit scripts or iframes. Wix and GoDaddy may require manually setting their outer embed height. A strict host CSP must allow your Netlify origin.
 - Disabling a gallery does not break individual job links. Deleting a card also removes its stored photos and gallery entry.

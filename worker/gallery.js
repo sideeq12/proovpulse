@@ -1,3 +1,4 @@
+import { imageEmbedHTML, imageEmbedBrowser } from './embed-view.js';
 import { photoStorageKey } from './photos.js';
 import { embedLoader, galleryBrowser, galleryHTML } from './portfolio-view.js';
 export { embedLoader, galleryBrowser, galleryHTML } from './portfolio-view.js';
@@ -15,8 +16,8 @@ export async function ownerGallery(request,env,workspace){
 }
 export async function galleryRoutes(request,env){
  const url=new URL(request.url),path=url.pathname;
- if(path==='/embed.js'||path==='/gallery.js')return new Response(path==='/embed.js'?embedLoader:galleryBrowser,{headers:{'Content-Type':'text/javascript','Cache-Control':'public, max-age=60','X-Content-Type-Options':'nosniff'}});
- const page=path.match(/^\/(embed|g)\/([a-f0-9-]{36})$/);if(page&&request.method==='GET')return new Response(galleryHTML(page[2],page[1]==='embed',Math.max(1,Math.min(3,parseInt(url.searchParams.get('columns'))||3)),url.searchParams.get('theme'),url.searchParams.get('heading')!=='false'),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"frame-ancestors *",'Referrer-Policy':'strict-origin-when-cross-origin'}});
+ if(path==='/embed.js'||path==='/gallery.js')return new Response(path==='/embed.js'?embedLoader:(url.searchParams.get('view')==='embed'?imageEmbedBrowser:galleryBrowser),{headers:{'Content-Type':'text/javascript','Cache-Control':'public, max-age=60','X-Content-Type-Options':'nosniff'}});
+ const page=path.match(/^\/(embed|g)\/([a-f0-9-]{36})$/);if(page&&request.method==='GET')return new Response((page[1]==='embed'?imageEmbedHTML(page[2],Math.max(1,Math.min(3,parseInt(url.searchParams.get('columns'))||3)),url.searchParams.get('theme')):galleryHTML(page[2],false,Math.max(1,Math.min(3,parseInt(url.searchParams.get('columns'))||3)),url.searchParams.get('theme'),url.searchParams.get('heading')!=='false')),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"frame-ancestors *",'Referrer-Policy':'strict-origin-when-cross-origin'}});
  const api=path.match(/^\/api\/galleries\/([a-f0-9-]{36})$/);
  const media=path.match(/^\/media\/([a-f0-9-]{36})\/(?:(before|after)|photos\/([a-f0-9-]{36}))\.jpg$/);
  if(!api&&!media)return null;if(!env.BUCKET)return galleryJSON({error:'Gallery storage is unavailable.'},503);
