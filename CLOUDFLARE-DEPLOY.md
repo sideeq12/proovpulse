@@ -178,3 +178,41 @@ handoff/upload reservation rows from the configured namespace.
    installations are tied to their previous origin: publish any old-origin drafts
    before switching, then sign in and install from the new address. Keep old public
    links working while you arrange redirects that preserve their paths.
+
+## Google, passwords and recovery
+
+The sign-in screen offers Google OAuth, passwordless email links, email/password
+login, password signup with email confirmation, and forgot/reset password.
+
+In Supabase Authentication > URL Configuration, keep Site URL
+`https://proovpulse.com` and allow these callback URLs:
+
+- `https://proovpulse.com/auth/callback**` (existing email-link handoff)
+- `https://proovpulse.com/auth/google/callback`
+- `https://proovpulse.com/auth/password/callback`
+- `https://proovpulse.com/auth/recovery/callback`
+
+Enable the Email provider and Google provider. In Google Cloud, the OAuth
+redirect URI remains the Supabase provider callback displayed in Supabase (usually
+`https://PROJECT.supabase.co/auth/v1/callback`). It is not the app's Google callback.
+The application origin is `https://proovpulse.com`.
+
+Configure custom SMTP in Supabase for customer email delivery. Keep the default
+Confirm Signup, Magic Link and Reset Password templates using
+`{{ .ConfirmationURL }}`. Signup confirmations and reset links use isolated PKCE
+cookies and must open in the browser that requested them. For an installed PWA,
+use its email-link completion-code option if the OS opens OAuth or recovery in a
+separate browser. Google configuration alone does not configure email delivery.
+
+Recovery grants expire in 15 minutes, live only in private server storage, grant
+no ordinary owner session, and are consumed once when the new password is saved.
+The new password requires 12–128 characters and matching confirmation. Successful
+reset clears local owner cookies, attempts global provider sign-out, and asks the
+owner to sign in again. Existing passwordless users can request a reset email to
+set a password for their account. All new forms enforce same-origin POSTs; SDK
+provider validation controls the actual credentials.
+
+Before opening the beta: test Google with your real provider settings, a new
+password signup/confirmation, an incorrect-password attempt, and a reset email
+followed by login with the new password. Automated tests use mocked providers and
+do not verify production SMTP or Google's consent configuration.
