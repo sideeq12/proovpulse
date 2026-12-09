@@ -96,9 +96,9 @@ image downloads; photos still download directly from R2 after a controlled redir
 In Supabase Authentication > URL Configuration, change Site URL to your Worker
 URL (or the final custom domain). Keep the default Confirm Signup and Magic Link templates with
 `{{ .ConfirmationURL }}`. No email template editing is needed. The application
-requests `/auth/callback`; adding that URL under Redirect URLs is recommended. If
+requests `/auth/callback?flow=...`; allow `/auth/callback**` under Redirect URLs on your exact application origin. If
 Supabase falls back to the Site URL root, the app also handles the authorization
-code there. Links must be opened in the browser where they were requested. Configure custom SMTP for delivery beyond project-team test
+code there. Same-browser links complete sign-in directly. When email opens in a separate browser from the installed PWA, the verified page displays an eight-digit completion code to enter back in the original app. The code and original device cookie are both required. Configure custom SMTP for delivery beyond project-team test
 addresses. Google OAuth and Google Business Profile are not required.
 
 ## 5. Existing data and cutover
@@ -145,3 +145,36 @@ and a separate Supabase project/R2 bucket for stronger isolation.
 Set its variables/secrets separately. Arbitrary version preview URLs are disabled;
 use the staging Worker to test changes. Do not use `dev:workers` as a replacement
 for production deploys. The older `npm run dev` is a local simulated-account demo.
+
+## Home-screen installation and saved jobs
+
+The manifest opens `/app` and includes a New job shortcut. On iPhone, use Safari's
+Share > Add to Home Screen. On Android, use the browser's Install app/Add to Home
+Screen menu or the app's installation prompt. Installation requires user action.
+
+Unfinished jobs, including compressed photos, save in IndexedDB for the signed-in
+owner on that device and origin. They do not synchronize across devices. Clearing
+browser storage removes drafts; private browsing/storage limits can prevent saves,
+and the UI warns when this happens. Publishing still requires a connection.
+Uploads show byte progress and retain drafts after failure. Retrying an unchanged
+submission reuses its identifier so a lost response does not create another card.
+
+Private authentication handoffs expire after 15 minutes. Verified sessions require
+the original device secret and, across browsers, the completion code. Sessions are
+removed from the handoff after claiming. A daily Worker cron deletes expired
+handoff/upload reservation rows from the configured namespace.
+
+## Switching to your purchased domain
+
+1. Add the domain in Cloudflare and attach it under Worker > Settings > Domains &
+   Routes > Add > Custom Domain. Wait for active DNS and HTTPS.
+2. Set Supabase Auth Site URL to `https://YOUR-DOMAIN`. Allow
+   `https://YOUR-DOMAIN/auth/callback**` in Redirect URLs. Keep the workers.dev
+   callback allowed temporarily for outstanding links and existing installations.
+3. Add the exact new HTTPS origin to the R2 bucket CORS allowed origins.
+4. Test a fresh email link, installed-PWA completion, photo upload, public job,
+   portfolio and embed from the new domain. Update website embed script URLs.
+5. Install the PWA from the permanent domain. Existing cookies, drafts and home-screen
+   installations are tied to their previous origin: publish any old-origin drafts
+   before switching, then sign in and install from the new address. Keep old public
+   links working while you arrange redirects that preserve their paths.

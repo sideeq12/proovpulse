@@ -28,7 +28,7 @@ The `/*` function serves pages, APIs, auth, photos, and PWA assets. The publish 
 Create a Supabase project and open its Authentication settings:
 
 1. Enable the Email provider and allow new-user signup.
-2. Keep the default **Magic Link** and **Confirm Signup** email templates containing `{{ .ConfirmationURL }}`. The app uses email verification links and a PKCE callback. Open links in the same browser where sign-in was requested.
+2. Keep the default **Magic Link** and **Confirm Signup** email templates containing `{{ .ConfirmationURL }}`. The app uses email verification links and a PKCE callback. In the same browser, verification signs you in directly. If the email opens outside an installed PWA, enter the completion code shown in that email browser back in the original app.
 3. Set Supabase Site URL to your app origin. Add `<origin>/auth/callback` to Redirect URLs; the Site URL root is also supported as a callback fallback.
 4. Configure **custom SMTP** for email delivery to real users. Supabase's default sender is restricted to project-team addresses and is for testing. See [Supabase SMTP documentation](https://supabase.com/docs/guides/auth/auth-smtp).
 5. Copy the project URL and **publishable** key (a legacy `anon` key is also supported). Auth uses this key; the new Postgres storage separately requires a server-only service-role key.

@@ -15,7 +15,8 @@ export function createServerHandler({ env = {}, createSupabaseClient = createCli
     const url = new URL(request.url), path = url.pathname;
     try {
       if (['/signin-with-chatgpt', '/signout-with-chatgpt'].includes(path)) return new Response(null, { status: 302, headers: { Location: path.startsWith('/signin') ? '/auth/sign-in' : '/auth/sign-out', 'Cache-Control': 'no-store' } });
-      const authResponse = await authenticationRoute(request, env, createSupabaseClient);
+      const bucket = lazyBucket(() => bucketFactory(context, env));
+      const authResponse = await authenticationRoute(request, env, createSupabaseClient, env.SUPABASE_SERVICE_ROLE_KEY ? bucket : null);
       if (authResponse) return authResponse;
       if (path === '/healthz') return Response.json({ ok: true, authenticationConfigured: !!authConfiguration(env) }, { headers: { 'Cache-Control': 'no-store' } });
       if (env.PROOVPULSE_READ_ONLY === 'true' && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return Response.json({ error: 'Storage maintenance in progress. Please try again shortly.' }, { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '120' } });
@@ -27,7 +28,6 @@ export function createServerHandler({ env = {}, createSupabaseClient = createCli
       const headers = new Headers(request.headers);
       for (const name of [...headers.keys()]) if (name.startsWith('oai-authenticated-') || name === 'oai-sites-authorization') headers.delete(name);
       const forwarded = new Request(request, { headers });
-      const bucket = lazyBucket(() => bucketFactory(context, env));
       const response = await application.fetch(forwarded, { BUCKET: bucket, AUTH_OWNER: session.owner });
       return withSessionCookies(response, session.cookies);
     } catch (error) {

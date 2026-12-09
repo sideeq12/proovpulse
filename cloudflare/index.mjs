@@ -1,3 +1,4 @@
+import { cleanupEphemeralRecords } from '../server/cleanup.mjs';
 import { createServerHandler } from '../server/runtime.mjs';
 import { supabaseR2Bucket } from '../server/cloud-storage.mjs';
 
@@ -5,6 +6,7 @@ import { supabaseR2Bucket } from '../server/cloud-storage.mjs';
 // forms, HttpOnly cookies, APIs, portfolios, embeds, and controlled photo redirects.
 export function createWorkersHandler(options = {}) {
   return {
+    async scheduled(_event,env){await (options.cleanupFlows||cleanupEphemeralRecords)(env);},
     async fetch(request, env = {}, context = {}) {
       const bucketFactory = (_context, settings) => {
         if (!settings.PROOVPULSE_DATA_NAMESPACE) throw new Error('Worker storage namespace is required');

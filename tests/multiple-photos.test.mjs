@@ -55,3 +55,11 @@ test('failed photo uploads do not publish partial records',async()=>{
  const response=await f.call('/api/cards','POST',{title:'Incomplete',photos:photos()});assert.equal(response.status,503);
  assert.ok(![...f.records.keys()].some(key=>/^(cards|public|images)\//.test(key)));
 });
+
+test('retrying a published submission returns the same job and a different owner cannot collide with it',async()=>{
+ const f=fixture();await f.call('/api/profile','PUT',{name:'Test'});const input={title:'Retry job',submissionId:crypto.randomUUID(),photos:photos(1,1)};
+ const first=await f.call('/api/cards','POST',input);assert.equal(first.status,201);const one=await first.json();
+ const retry=await f.call('/api/cards','POST',input);assert.equal(retry.status,200);assert.equal((await retry.json()).id,one.id);
+ assert.equal([...f.records.keys()].filter(k=>k.startsWith('public/')).length,1);
+ await f.call('/api/profile','PUT',{name:'Other'},f.other);const other=await f.call('/api/cards','POST',input,f.other);assert.equal(other.status,201);assert.notEqual((await other.json()).id,one.id);
+});

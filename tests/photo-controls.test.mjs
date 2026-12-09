@@ -53,3 +53,30 @@ test('owner file selection enforces ten total photos before compression and send
  await form.onsubmit({preventDefault(){},submitter:form.querySelector('button[type="submit"]')});
  const request=f.requests.find(r=>r.path==='/api/cards');assert.ok(request);const body=JSON.parse(request.options.body);assert.equal(body.photos.length,9);assert.equal(body.photos.filter(p=>p.group==='before').length,5);assert.ok(body.featured.before);assert.ok(body.featured.after);
 });
+
+test('device draft restores selected photos for the same owner and clears in-memory data when accounts change',async()=>{
+ const {IDBFactory}=await import('fake-indexeddb');const {draftStoreBrowser}=await import('../worker/draft-store.js');const {createDraftStore}=await import('data:text/javascript;base64,'+Buffer.from(draftStoreBrowser).toString('base64'));
+ const f=await page();f.context.indexedDB=new IDBFactory();f.context.createDraftStore=createDraftStore;
+ await vm.runInContext('(async()=>{account={user:{id:"owner-a"}};await initializeDrafts(createDraftStore);draft.title="Saved job";photos={before:[{id:crypto.randomUUID(),image:"data:image/jpeg;base64,YQ=="}],after:[{id:crypto.randomUUID(),image:"data:image/jpeg;base64,Yg=="}]};await saveDraftNow();photos={};draft=defaultDraft();await initializeDrafts(createDraftStore);})()',f.context);
+ assert.equal(vm.runInContext('draft.title',f.context),'Saved job');assert.equal(vm.runInContext('jobPhotoCount()',f.context),2);
+ await vm.runInContext('(async()=>{account={user:{id:"owner-b"}};await initializeDrafts(createDraftStore);})()',f.context);
+ assert.equal(vm.runInContext('jobPhotoCount()',f.context),0);assert.equal(vm.runInContext('draft.title',f.context),'');
+});
+
+test('failed uploads retain a saved draft, expose real upload progress, and retry the same submission ID',async()=>{
+ const {IDBFactory}=await import('fake-indexeddb');const {draftStoreBrowser}=await import('../worker/draft-store.js');const {createDraftStore}=await import('data:text/javascript;base64,'+Buffer.from(draftStoreBrowser).toString('base64'));
+ const f=await page(),d=f.document;f.context.indexedDB=new IDBFactory();f.context.createDraftStore=createDraftStore;const payloads=[];let attempt=0;
+ f.context.XMLHttpRequest=class{constructor(){this.upload={};}open(method,url){assert.equal(method,'POST');assert.equal(url,'/api/cards');}setRequestHeader(){}send(body){payloads.push(JSON.parse(body));this.upload.onprogress({lengthComputable:true,loaded:50,total:100});assert.match(d.querySelector('#publish-status').textContent,/50%/);queueMicrotask(()=>{if(attempt++===0)this.onerror();else{this.upload.onload();this.status=201;this.responseText=JSON.stringify(f.card);this.onload();}});}};
+ await vm.runInContext('(async()=>{account={user:{id:"owner"}};await initializeDrafts(createDraftStore);state.profile={name:"Test"};draft.title="Publish job";photos={before:[{id:crypto.randomUUID(),image:"data:image/jpeg;base64,YQ=="}],after:[{id:crypto.randomUUID(),image:"data:image/jpeg;base64,Yg=="}]};composer(app);shell=()=>{};share=()=>{};})()',f.context);
+ const form=d.querySelector('#create-form');Object.defineProperty(form,'elements',{value:{consent:{checked:true},inPortfolio:{checked:false}}});const submit=form.querySelector('button[type="submit"]');
+ await form.onsubmit({preventDefault(){},submitter:submit});assert.equal(submit.textContent,'Retry publish');assert.equal(vm.runInContext('jobPhotoCount()',f.context),2);assert.match(d.querySelector('#publish-status').textContent,/saved on this device/);
+ const store=createDraftStore(f.context.indexedDB);assert.equal((await store.load('owner')).draft.title,'Publish job');
+ await form.onsubmit({preventDefault(){},submitter:submit});assert.equal(payloads.length,2);assert.equal(payloads[0].submissionId,payloads[1].submissionId);assert.equal(await store.load('owner'),null);
+});
+
+test('draft storage errors are visible and install banners stay hidden inside an installed app',async()=>{
+ const f=await page();f.context.brokenStore=()=>({load:async()=>null,save:async()=>{throw new Error('QuotaExceeded');}});
+ await vm.runInContext('(async()=>{account={user:{id:"owner"}};await initializeDrafts(brokenStore);draft.title="Job";await saveDraftNow();})()',f.context);
+ assert.equal(vm.runInContext('draftSaved',f.context),false);assert.match(vm.runInContext('draftMessage',f.context),/could not save/);
+ f.context.navigator.standalone=true;assert.equal(vm.runInContext('installBanner()',f.context),'');
+});

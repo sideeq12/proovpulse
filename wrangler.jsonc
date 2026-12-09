@@ -6,6 +6,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "keep_vars": true,
+  "triggers": { "crons": ["0 3 * * *"] },
   "send_metrics": false,
   "vars": {
     "PROOVPULSE_DATA_NAMESPACE": "production"
