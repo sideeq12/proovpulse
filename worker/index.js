@@ -2,6 +2,7 @@ import { requestOwner, accountWorkspace, bindAccountWorkspace, importLegacyWorks
 import { galleryRoutes, ownerGallery, saveGalleryItem } from './gallery.js';
 import { html, client, customerReviewScript } from './ui.js';
 import { icons, brandSymbol, brandLogo } from './icons.js';
+import { marketingImages } from './marketing-images.js';
 import { draftStoreBrowser } from './draft-store.js';
 import { prepareJobPhotos, jobPhotoMetadata, jobPhotoKeys } from './photos.js';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -18,6 +19,7 @@ export default {async fetch(req,env){try{
  if(p==='/draft-store.js')return new Response(draftStoreBrowser,{headers:{'Content-Type':'text/javascript','Cache-Control':'public, max-age=60'}});
  if(p==='/app.js')return new Response(customerReviewScript+'\n'+client,{headers:{'Content-Type':'text/javascript'}});
  if(/^\/icon-(192|512)\.png$/.test(p))return new Response(Uint8Array.from(atob(icons[p.match(/(192|512)/)[1]]),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/png','Cache-Control':'public, max-age=86400'}});
+ if(p.startsWith('/examples/')){const name=p.slice('/examples/'.length);if(!Object.hasOwn(marketingImages,name))return new Response('Not found',{status:404});return new Response(req.method==='HEAD'?null:Uint8Array.from(atob(marketingImages[name]),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/webp','Cache-Control':'public, max-age=86400','X-Content-Type-Options':'nosniff'}});}
  if(p==='/brand-logo.jpg')return new Response(Uint8Array.from(atob(brandLogo),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/jpeg','Cache-Control':'public, max-age=3600'}});
  if(p==='/icon.svg')return new Response(brandSymbol,{headers:{'Content-Type':'image/svg+xml'}});
  if(p==='/manifest.webmanifest')return new Response(JSON.stringify({id:'/',name:'Proovpulse — Your work speaks.',short_name:'Proovpulse',description:'Publish job photos, share your work, and keep your website gallery current.',start_url:'/app',scope:'/',display:'standalone',background_color:'#f6f6f8',theme_color:'#e85231',prefer_related_applications:false,icons:[{src:'/icon-192.png',sizes:'192x192',type:'image/png',purpose:'any'},{src:'/icon-512.png',sizes:'512x512',type:'image/png',purpose:'any'},{src:'/icon-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}],shortcuts:[{name:'New job',short_name:'New job',url:'/app?new=1',icons:[{src:'/icon-192.png',sizes:'192x192'}]}]}),{headers:{'Content-Type':'application/manifest+json','Cache-Control':'no-cache'}});
