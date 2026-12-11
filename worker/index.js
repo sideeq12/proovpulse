@@ -2,6 +2,7 @@ import { requestOwner, accountWorkspace, bindAccountWorkspace, importLegacyWorks
 import { galleryRoutes, ownerGallery, saveGalleryItem } from './gallery.js';
 import { html, client, customerReviewScript } from './ui.js';
 import { icons, brandSymbol, brandLogo } from './icons.js';
+import { legalPage } from './legal.js';
 import { marketingImages } from './marketing-images.js';
 import { draftStoreBrowser } from './draft-store.js';
 import { prepareJobPhotos, jobPhotoMetadata, jobPhotoKeys } from './photos.js';
@@ -11,6 +12,7 @@ const read=async(b,k)=>{const o=await b.get(k);return o?o.json():null};
 const hash=async t=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))).map(x=>x.toString(16).padStart(2,'0')).join('');
 export default {async fetch(req,env){try{
  const u=new URL(req.url),p=u.pathname,owner=Object.hasOwn(env,'AUTH_OWNER')?env.AUTH_OWNER:requestOwner(req);
+ const legal=legalPage(p);if(legal){if(!['GET','HEAD'].includes(req.method))return new Response('Method not allowed',{status:405,headers:{Allow:'GET, HEAD'}});return new Response(req.method==='HEAD'?null:legal,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Content-Security-Policy':"frame-ancestors 'none'",'X-Frame-Options':'DENY'}});}
  if(p==='/')return owner?new Response(null,{status:302,headers:{Location:'/app','Cache-Control':'private, no-store'}}):new Response(publicLanding,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
  if((p==='/app'||p.startsWith('/app/'))&&!owner)return new Response(null,{status:302,headers:{Location:'/auth/sign-in','Cache-Control':'private, no-store'}});
  if(p==='/api/session'&&req.method!=='GET')return json({error:'Method not allowed'},405);
