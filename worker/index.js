@@ -6,12 +6,16 @@ import { legalPage } from './legal.js';
 import { marketingImages } from './marketing-images.js';
 import { draftStoreBrowser } from './draft-store.js';
 import { prepareJobPhotos, jobPhotoMetadata, jobPhotoKeys } from './photos.js';
+import { seoResponse, isSeoPath, sitemap, robots } from './seo.js';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const safe=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read=async(b,k)=>{const o=await b.get(k);return o?o.json():null};
 const hash=async t=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))).map(x=>x.toString(16).padStart(2,'0')).join('');
 export default {async fetch(req,env){try{
  const u=new URL(req.url),p=u.pathname,owner=Object.hasOwn(env,'AUTH_OWNER')?env.AUTH_OWNER:requestOwner(req);
+ if(p==='/sitemap.xml')return new Response(sitemap(),{headers:{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'}});
+ if(p==='/robots.txt')return new Response(robots(),{headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'}});
+ if(isSeoPath(p)){const page=seoResponse(p);return new Response(page||'Not found',{status:page?200:404,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=3600, s-maxage=86400','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'}});}
  const legal=legalPage(p);if(legal){if(!['GET','HEAD'].includes(req.method))return new Response('Method not allowed',{status:405,headers:{Allow:'GET, HEAD'}});return new Response(req.method==='HEAD'?null:legal,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Content-Security-Policy':"frame-ancestors 'none'",'X-Frame-Options':'DENY'}});}
  if(p==='/')return owner?new Response(null,{status:302,headers:{Location:'/app','Cache-Control':'private, no-store'}}):new Response(publicLanding,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
  if((p==='/app'||p.startsWith('/app/'))&&!owner)return new Response(null,{status:302,headers:{Location:'/auth/sign-in','Cache-Control':'private, no-store'}});
